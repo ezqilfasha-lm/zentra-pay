@@ -1,4 +1,4 @@
-import type { Employee, StatutoryConfig, SocsoWageBand, PayslipEarnings, PayslipDeductions, PayslipEmployerContributions } from "./types";
+import type { Employee, StatutoryConfig, SocsoWageBand, PayslipEarnings, PayslipDeductions, PayslipEmployerContributions, CustomPayItem } from "./types";
 
 interface PayrollInput {
   employee: Employee;
@@ -22,43 +22,86 @@ export function calculatePayroll(
   config: StatutoryConfig,
   socsoTable: SocsoWageBand[]
 ): PayrollResult {
+  const customItems = (input.employee.customPayItems || []).filter((i) => i.active);
+
+  // Resolve custom earnings
+  const customEarnings = customItems
+    .filter((i) => i.type === "earning")
+    .map((i) => ({
+      name: i.name,
+      amount: resolveAmount(i, input.employee.basicSalary),
+    }));
+
+  // Resolve custom deductions
+  const customDeductions = customItems
+    .filter((i) => i.type === "deduction")
+    .map((i) => ({
+      name: i.name,
+      amount: resolveAmount(i, input.employee.basicSalary),
+    }));
+
+  // Statutory custom amounts (affect EPF/SOCSO/EIS/PCB base)
+  const statutoryCustomEarnings = customItems
+    .filter((i) => i.type === "earning" && i.affectsStatutory)
+    .reduce((sum, i) => sum + resolveAmount(i, input.employee.basicSalary), 0);
+
+  const nonStatutoryCustomEarnings = customItems
+    .filter((i) => i.type === "earning" && !i.affectsStatutory)
+    .reduce((sum, i) => sum + resolveAmount(i, input.employee.basicSalary), 0);
+
   const earnings: PayslipEarnings = {
     basicSalary: input.employee.basicSalary,
     allowances: input.employee.allowances || 0,
     overtime: input.overtime || 0,
     bonus: input.bonus || 0,
     commissions: input.commissions || 0,
+    customEarnings: customEarnings.length > 0 ? customEarnings : undefined,
   };
 
-  const grossPay =
+  const baseGross =
     earnings.basicSalary +
     earnings.allowances +
     earnings.overtime +
     earnings.bonus +
     earnings.commissions;
 
-  // EPF Calculation
-  const epfEmployee = Math.round(grossPay * config.epfEmployeeRate * 100) / 100;
+  // Statutory base includes only statutory-affecting custom earnings
+  const statutoryGross = baseGross + statutoryCustomEarnings;
+  // Total gross includes all custom earnings
+  const grossPay = baseGross + statutoryCustomEarnings + nonStatutoryCustomEarnings;
+
+  // EPF Calculation (on statutory gross)
+  const epfEmployee = Math.round(statutoryGross * config.epfEmployeeRate * 100) / 100;
   const epfEmployerRate =
-    grossPay <= 5000 ? config.epfEmployerRate : config.epfEmployerRateAbove5k;
-  const epfEmployer = Math.round(grossPay * epfEmployerRate * 100) / 100;
+    statutoryGross <= 5000 ? config.epfEmployerRate : config.epfEmployerRateAbove5k;
+  const epfEmployer = Math.round(statutoryGross * epfEmployerRate * 100) / 100;
 
-  // SOCSO Calculation (wage band lookup)
-  const socsoResult = calculateSocso(grossPay, socsoTable);
+  // SOCSO Calculation (wage band lookup on statutory gross)
+  const socsoResult = calculateSocso(statutoryGross, socsoTable);
 
-  // EIS Calculation
-  const eisWage = Math.min(grossPay, config.eisWageCap);
+  // EIS Calculation (on statutory gross)
+  const eisWage = Math.min(statutoryGross, config.eisWageCap);
   const eisEmployee = Math.round(eisWage * config.eisEmployeeRate * 100) / 100;
   const eisEmployer = Math.round(eisWage * config.eisEmployerRate * 100) / 100;
 
-  // PCB (simplified progressive)
-  const pcb = config.pcbEnabled ? calculatePCB(grossPay) : 0;
+  // PCB (simplified progressive on statutory gross)
+  const pcb = config.pcbEnabled ? calculatePCB(statutoryGross) : 0;
+
+  // Resolve custom deduction amounts
+  const statutoryCustomDeductions = customItems
+    .filter((i) => i.type === "deduction" && i.affectsStatutory)
+    .reduce((sum, i) => sum + resolveAmount(i, input.employee.basicSalary), 0);
+  const nonStatutoryCustomDeductions = customItems
+    .filter((i) => i.type === "deduction" && !i.affectsStatutory)
+    .reduce((sum, i) => sum + resolveAmount(i, input.employee.basicSalary), 0);
+  const totalCustomDeductions = statutoryCustomDeductions + nonStatutoryCustomDeductions;
 
   const deductions: PayslipDeductions = {
     epfEmployee,
     socsoEmployee: socsoResult.employeeContribution,
     eisEmployee,
     pcb,
+    customDeductions: customDeductions.length > 0 ? customDeductions : undefined,
   };
 
   const employerContributions: PayslipEmployerContributions = {
@@ -71,7 +114,8 @@ export function calculatePayroll(
     deductions.epfEmployee +
     deductions.socsoEmployee +
     deductions.eisEmployee +
-    deductions.pcb;
+    deductions.pcb +
+    totalCustomDeductions;
 
   const netPay = Math.round((grossPay - totalDeductions) * 100) / 100;
 
@@ -85,13 +129,19 @@ export function calculatePayroll(
   };
 }
 
+function resolveAmount(item: CustomPayItem, basicSalary: number): number {
+  if (item.frequency === "percentage") {
+    return Math.round(basicSalary * (item.amount / 100) * 100) / 100;
+  }
+  return item.amount;
+}
+
 function calculateSocso(
   wage: number,
   table: SocsoWageBand[]
 ): { employeeContribution: number; employerContribution: number } {
   const band = table.find((b) => wage >= b.minWage && wage <= b.maxWage);
   if (!band) {
-    // Use last band if wage exceeds all bands
     const lastBand = table[table.length - 1];
     return {
       employeeContribution: lastBand?.employeeContribution || 0,
@@ -109,7 +159,6 @@ function calculatePCB(monthlyGross: number): number {
   const annual = monthlyGross * 12;
   let tax = 0;
 
-  // Malaysian tax brackets (simplified 2024)
   const brackets = [
     { limit: 5000, rate: 0 },
     { limit: 20000, rate: 0.01 },
@@ -134,6 +183,5 @@ function calculatePCB(monthlyGross: number): number {
     prevLimit = bracket.limit;
   }
 
-  // Monthly PCB
   return Math.round((tax / 12) * 100) / 100;
 }

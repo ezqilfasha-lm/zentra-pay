@@ -7,10 +7,22 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Search, Edit, Trash2, FileText } from "lucide-react";
-import type { Employee, EmployeeStatus } from "@/domain/types";
+import { Switch } from "@/components/ui/switch";
+import { Separator } from "@/components/ui/separator";
+import { Plus, Search, Edit, Trash2, FileText, CirclePlus, X } from "lucide-react";
+import type { Employee, EmployeeStatus, CustomPayItem, CustomItemType, CustomItemFrequency } from "@/domain/types";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
+
+const emptyCustomItem = (): CustomPayItem => ({
+  id: `ci-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+  name: "",
+  type: "earning",
+  frequency: "fixed",
+  amount: 0,
+  affectsStatutory: false,
+  active: true,
+});
 
 const Employees = () => {
   const { employees, addEmployee, updateEmployee, deleteEmployee, generatePayslipForEmployee } = usePayrollStore();
@@ -22,6 +34,7 @@ const Employees = () => {
   const [payslipTarget, setPayslipTarget] = useState<Employee | null>(null);
   const [payslipMonth, setPayslipMonth] = useState(new Date().getMonth() + 1);
   const [payslipYear, setPayslipYear] = useState(new Date().getFullYear());
+  const [customItems, setCustomItems] = useState<CustomPayItem[]>([]);
 
   const filtered = employees.filter(
     (e) =>
@@ -37,6 +50,7 @@ const Employees = () => {
   const resetForm = () => {
     setForm({ name: "", icNumber: "", position: "", taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: "", allowances: "", dateJoined: "", status: "ACTIVE" });
     setEditingEmployee(null);
+    setCustomItems([]);
   };
 
   const openAdd = () => { resetForm(); setDialogOpen(true); };
@@ -49,6 +63,7 @@ const Employees = () => {
       eisNumber: emp.eisNumber, basicSalary: emp.basicSalary.toString(),
       allowances: emp.allowances.toString(), dateJoined: emp.dateJoined, status: emp.status,
     });
+    setCustomItems(emp.customPayItems ? [...emp.customPayItems] : []);
     setDialogOpen(true);
   };
 
@@ -57,11 +72,15 @@ const Employees = () => {
       toast.error("Please fill required fields");
       return;
     }
+    // Validate custom items
+    const validItems = customItems.filter((i) => i.name.trim() && i.amount > 0);
+
     const data = {
       name: form.name.trim(), icNumber: form.icNumber.trim(), position: form.position.trim(),
       taxNumber: form.taxNumber.trim(), epfNumber: form.epfNumber.trim(), socsoNumber: form.socsoNumber.trim(),
       eisNumber: form.eisNumber.trim(), basicSalary: parseFloat(form.basicSalary),
       allowances: parseFloat(form.allowances) || 0, dateJoined: form.dateJoined, status: form.status,
+      customPayItems: validItems,
     };
 
     if (editingEmployee) {
@@ -99,9 +118,18 @@ const Employees = () => {
     }
   };
 
+  const addCustomItem = () => setCustomItems([...customItems, emptyCustomItem()]);
+  const removeCustomItem = (id: string) => setCustomItems(customItems.filter((i) => i.id !== id));
+  const updateCustomItem = (id: string, updates: Partial<CustomPayItem>) => {
+    setCustomItems(customItems.map((i) => (i.id === id ? { ...i, ...updates } : i)));
+  };
+
   const statusColor = (s: EmployeeStatus) => s === "ACTIVE" ? "default" : s === "INACTIVE" ? "secondary" : "destructive";
   const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
   const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+  const customEarnings = customItems.filter((i) => i.type === "earning");
+  const customDeductions = customItems.filter((i) => i.type === "deduction");
 
   return (
     <AppLayout title="Employees">
@@ -142,6 +170,90 @@ const Employees = () => {
                   </Select>
                 </div>
               </div>
+
+              {/* Custom Earnings & Deductions */}
+              <Separator className="my-6" />
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm font-semibold text-foreground">Custom Earnings & Deductions</h3>
+                    <p className="text-xs text-muted-foreground mt-0.5">Add fixed, one-time, or percentage-based items tied to this employee</p>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={addCustomItem} className="gap-1.5">
+                    <CirclePlus className="h-3.5 w-3.5" />Add Item
+                  </Button>
+                </div>
+
+                {customItems.length === 0 && (
+                  <p className="text-xs text-muted-foreground text-center py-4 border border-dashed rounded-lg">
+                    No custom items. Click "Add Item" to add earnings or deductions.
+                  </p>
+                )}
+
+                {customItems.map((item) => (
+                  <div key={item.id} className="border rounded-lg p-3 space-y-3 bg-muted/30">
+                    <div className="flex items-start gap-2">
+                      <div className="flex-1 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <Input
+                          placeholder="Item name"
+                          value={item.name}
+                          onChange={(e) => updateCustomItem(item.id, { name: e.target.value })}
+                          className="text-sm"
+                        />
+                        <Select value={item.type} onValueChange={(v) => updateCustomItem(item.id, { type: v as CustomItemType })}>
+                          <SelectTrigger className="text-sm"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="earning">Earning</SelectItem>
+                            <SelectItem value="deduction">Deduction</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <Select value={item.frequency} onValueChange={(v) => updateCustomItem(item.id, { frequency: v as CustomItemFrequency })}>
+                          <SelectTrigger className="text-sm"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="fixed">Fixed Monthly</SelectItem>
+                            <SelectItem value="one-time">One-Time</SelectItem>
+                            <SelectItem value="percentage">% of Basic</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <Input
+                          type="number"
+                          placeholder={item.frequency === "percentage" ? "%" : "RM"}
+                          value={item.amount || ""}
+                          onChange={(e) => updateCustomItem(item.id, { amount: parseFloat(e.target.value) || 0 })}
+                          className="text-sm"
+                        />
+                      </div>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-destructive" onClick={() => removeCustomItem(item.id)}>
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                    <div className="flex items-center gap-4">
+                      <div className="flex items-center gap-2">
+                        <Switch
+                          checked={item.affectsStatutory}
+                          onCheckedChange={(v) => updateCustomItem(item.id, { affectsStatutory: v })}
+                          className="scale-75"
+                        />
+                        <span className="text-xs text-muted-foreground">Affects statutory (EPF/SOCSO/EIS/PCB)</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Switch
+                          checked={item.active}
+                          onCheckedChange={(v) => updateCustomItem(item.id, { active: v })}
+                          className="scale-75"
+                        />
+                        <span className="text-xs text-muted-foreground">Active</span>
+                      </div>
+                      {item.frequency === "percentage" && form.basicSalary && (
+                        <span className="text-xs text-muted-foreground ml-auto">
+                          = RM {((parseFloat(form.basicSalary) * item.amount / 100) || 0).toFixed(2)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
               <div className="flex justify-end gap-3 mt-6">
                 <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
                 <Button onClick={handleSubmit}>{editingEmployee ? "Update" : "Add"} Employee</Button>
@@ -189,39 +301,50 @@ const Employees = () => {
                   <th className="text-left py-3 px-4">Position</th>
                   <th className="text-right py-3 px-4">Basic Salary</th>
                   <th className="text-right py-3 px-4">Allowances</th>
+                  <th className="text-center py-3 px-4">Custom Items</th>
                   <th className="text-center py-3 px-4">Status</th>
                   <th className="text-center py-3 px-4">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((emp) => (
-                  <tr key={emp.id} className="border-b border-border/50 last:border-0 hover:bg-muted/30 transition-colors">
-                    <td className="py-3 px-4 font-medium text-foreground">{emp.name}</td>
-                    <td className="py-3 px-4 font-mono text-xs text-muted-foreground">{emp.icNumber}</td>
-                    <td className="py-3 px-4 text-muted-foreground">{emp.position}</td>
-                    <td className="py-3 px-4 text-right font-mono text-foreground">{fmt(emp.basicSalary)}</td>
-                    <td className="py-3 px-4 text-right font-mono text-foreground">{fmt(emp.allowances)}</td>
-                    <td className="py-3 px-4 text-center">
-                      <Badge variant={statusColor(emp.status)} className="text-[10px]">{emp.status}</Badge>
-                    </td>
-                    <td className="py-3 px-4 text-center">
-                      <div className="flex items-center justify-center gap-1">
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openPayslipGen(emp)} title="Generate Payslip">
-                          <FileText className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(emp)}>
-                          <Edit className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDelete(emp.id)}>
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {filtered.map((emp) => {
+                  const itemCount = (emp.customPayItems || []).filter((i) => i.active).length;
+                  return (
+                    <tr key={emp.id} className="border-b border-border/50 last:border-0 hover:bg-muted/30 transition-colors">
+                      <td className="py-3 px-4 font-medium text-foreground">{emp.name}</td>
+                      <td className="py-3 px-4 font-mono text-xs text-muted-foreground">{emp.icNumber}</td>
+                      <td className="py-3 px-4 text-muted-foreground">{emp.position}</td>
+                      <td className="py-3 px-4 text-right font-mono text-foreground">{fmt(emp.basicSalary)}</td>
+                      <td className="py-3 px-4 text-right font-mono text-foreground">{fmt(emp.allowances)}</td>
+                      <td className="py-3 px-4 text-center">
+                        {itemCount > 0 ? (
+                          <Badge variant="secondary" className="text-[10px]">{itemCount} item{itemCount > 1 ? "s" : ""}</Badge>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <Badge variant={statusColor(emp.status)} className="text-[10px]">{emp.status}</Badge>
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <div className="flex items-center justify-center gap-1">
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openPayslipGen(emp)} title="Generate Payslip">
+                            <FileText className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(emp)}>
+                            <Edit className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDelete(emp.id)}>
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-muted-foreground">No employees found</td>
+                    <td colSpan={8} className="py-12 text-center text-muted-foreground">No employees found</td>
                   </tr>
                 )}
               </tbody>

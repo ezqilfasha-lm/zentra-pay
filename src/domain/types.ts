@@ -1,6 +1,18 @@
 export type Role = "ADMIN" | "HR" | "VIEWER";
 export type PayrollStatus = "DRAFT" | "FINALIZED";
 export type EmployeeStatus = "ACTIVE" | "INACTIVE" | "TERMINATED";
+export type CustomItemType = "earning" | "deduction";
+export type CustomItemFrequency = "fixed" | "one-time" | "percentage";
+
+export interface CustomPayItem {
+  id: string;
+  name: string;
+  type: CustomItemType;
+  frequency: CustomItemFrequency;
+  amount: number; // RM value for fixed/one-time, percentage (e.g. 5 = 5%) for percentage
+  affectsStatutory: boolean;
+  active: boolean;
+}
 
 export interface Company {
   id: string;
@@ -34,6 +46,7 @@ export interface Employee {
   allowances: number;
   dateJoined: string;
   status: EmployeeStatus;
+  customPayItems?: CustomPayItem[];
   createdAt: string;
 }
 
@@ -70,6 +83,7 @@ export interface PayslipEarnings {
   overtime: number;
   bonus: number;
   commissions: number;
+  customEarnings?: { name: string; amount: number }[];
 }
 
 export interface PayslipDeductions {
@@ -77,6 +91,7 @@ export interface PayslipDeductions {
   socsoEmployee: number;
   eisEmployee: number;
   pcb: number;
+  customDeductions?: { name: string; amount: number }[];
 }
 
 export interface PayslipEmployerContributions {

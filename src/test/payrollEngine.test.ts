@@ -1,0 +1,58 @@
+import { describe, it, expect } from "vitest";
+import { calculatePayroll } from "@/domain/payrollEngine";
+import { defaultStatutoryConfig, socsoTable, demoEmployees } from "@/domain/seedData";
+
+describe("payrollEngine", () => {
+  it("calculates payroll for Dr. Siti (RM 8500 basic + RM 1500 allowances)", () => {
+    const emp = demoEmployees[0]; // Dr. Siti, basic 8500, allowances 1500
+    const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+
+    expect(result.grossPay).toBe(10000);
+    // EPF employee: 10000 * 0.11 = 1100
+    expect(result.deductions.epfEmployee).toBe(1100);
+    // EPF employer: >5000 so 12% = 1200
+    expect(result.employerContributions.epfEmployer).toBe(1200);
+    // EIS: min(10000, 5000) * 0.002 = 10
+    expect(result.deductions.eisEmployee).toBe(10);
+    expect(result.employerContributions.eisEmployer).toBe(10);
+    // Net should be gross - total deductions
+    expect(result.netPay).toBe(result.grossPay - result.totalDeductions);
+    expect(result.netPay).toBeGreaterThan(0);
+  });
+
+  it("calculates payroll for Lim Wei Ling (RM 2200 basic + RM 300 allowances)", () => {
+    const emp = demoEmployees[3]; // Lim Wei Ling, basic 2200, allowances 300
+    const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+
+    expect(result.grossPay).toBe(2500);
+    // EPF employee: 2500 * 0.11 = 275
+    expect(result.deductions.epfEmployee).toBe(275);
+    // EPF employer: <=5000 so 13% = 325
+    expect(result.employerContributions.epfEmployer).toBe(325);
+    // EIS: min(2500, 5000) * 0.002 = 5
+    expect(result.deductions.eisEmployee).toBe(5);
+    expect(result.netPay).toBe(result.grossPay - result.totalDeductions);
+  });
+
+  it("handles overtime and bonus", () => {
+    const emp = demoEmployees[1];
+    const result = calculatePayroll(
+      { employee: emp, overtime: 500, bonus: 1000 },
+      defaultStatutoryConfig,
+      socsoTable
+    );
+
+    expect(result.earnings.overtime).toBe(500);
+    expect(result.earnings.bonus).toBe(1000);
+    expect(result.grossPay).toBe(emp.basicSalary + emp.allowances + 500 + 1000);
+  });
+
+  it("calculates all 5 employees without errors", () => {
+    for (const emp of demoEmployees) {
+      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+      expect(result.grossPay).toBeGreaterThan(0);
+      expect(result.netPay).toBeGreaterThan(0);
+      expect(result.totalDeductions).toBeGreaterThan(0);
+    }
+  });
+});

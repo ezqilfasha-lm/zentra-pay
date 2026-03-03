@@ -1,26 +1,78 @@
+import { useState } from "react";
 import { AppLayout } from "@/components/AppLayout";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { AlertTriangle, Save, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 
 const Settings = () => {
-  const { statutoryConfig, companyName } = usePayrollStore();
+  const { statutoryConfig, companyName, companyRegistration, companyAddress, adminUser, updateCompany, updateAdminUser, resetEmployees } = usePayrollStore();
+
+  const [company, setCompany] = useState({ name: companyName, registrationNumber: companyRegistration, address: companyAddress });
+  const [admin, setAdmin] = useState({ name: adminUser.name, email: adminUser.email });
+  const [resetDialogOpen, setResetDialogOpen] = useState(false);
+
+  const saveCompany = () => {
+    updateCompany(company);
+    toast.success("Company info updated");
+  };
+
+  const saveAdmin = () => {
+    updateAdminUser(admin);
+    toast.success("Admin profile updated");
+  };
+
+  const handleReset = () => {
+    resetEmployees();
+    setResetDialogOpen(false);
+    toast.success("All employee data has been cleared");
+  };
 
   return (
     <AppLayout title="Settings">
       <div className="max-w-2xl space-y-8 animate-fade-in">
+        {/* Company Information */}
         <div className="bg-card border rounded-xl p-6">
           <h3 className="font-semibold text-foreground mb-4">Company Information</h3>
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>Company Name</Label>
-              <Input value={companyName} readOnly className="bg-muted" />
+              <Input value={company.name} onChange={(e) => setCompany({ ...company, name: e.target.value })} />
             </div>
+            <div className="space-y-2">
+              <Label>Registration Number</Label>
+              <Input value={company.registrationNumber} onChange={(e) => setCompany({ ...company, registrationNumber: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label>Address</Label>
+              <Input value={company.address} onChange={(e) => setCompany({ ...company, address: e.target.value })} />
+            </div>
+            <Button onClick={saveCompany} size="sm"><Save className="h-4 w-4 mr-2" />Save Company Info</Button>
           </div>
         </div>
 
+        {/* Admin Profile */}
+        <div className="bg-card border rounded-xl p-6">
+          <h3 className="font-semibold text-foreground mb-4">Admin Profile</h3>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Name</Label>
+              <Input value={admin.name} onChange={(e) => setAdmin({ ...admin, name: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label>Email</Label>
+              <Input type="email" value={admin.email} onChange={(e) => setAdmin({ ...admin, email: e.target.value })} />
+            </div>
+            <Button onClick={saveAdmin} size="sm"><Save className="h-4 w-4 mr-2" />Save Profile</Button>
+          </div>
+        </div>
+
+        {/* Statutory Rates */}
         <div className="bg-card border rounded-xl p-6">
           <h3 className="font-semibold text-foreground mb-4">Statutory Rates</h3>
           <p className="text-xs text-muted-foreground mb-4">These rates are used for payroll calculations. Contact support to modify.</p>
@@ -54,6 +106,27 @@ const Settings = () => {
             </div>
             <Switch checked={statutoryConfig.pcbEnabled} disabled />
           </div>
+        </div>
+
+        {/* Data Management */}
+        <div className="bg-card border border-destructive/30 rounded-xl p-6">
+          <h3 className="font-semibold text-destructive mb-2">Data Management</h3>
+          <p className="text-xs text-muted-foreground mb-4">Clear all employee records, payroll runs, and payslips to start fresh.</p>
+          <Dialog open={resetDialogOpen} onOpenChange={setResetDialogOpen}>
+            <DialogTrigger asChild>
+              <Button variant="destructive" size="sm"><Trash2 className="h-4 w-4 mr-2" />Reset All Data</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-destructive" />Confirm Data Reset</DialogTitle>
+              </DialogHeader>
+              <p className="text-sm text-muted-foreground">This will permanently delete all employees, payroll runs, and payslips. This action cannot be undone.</p>
+              <div className="flex justify-end gap-3 mt-4">
+                <Button variant="outline" onClick={() => setResetDialogOpen(false)}>Cancel</Button>
+                <Button variant="destructive" onClick={handleReset}>Yes, Reset Everything</Button>
+              </div>
+            </DialogContent>
+          </Dialog>
         </div>
       </div>
     </AppLayout>

@@ -116,6 +116,7 @@ export function PayslipDocument({ payslip, month, year }: PayslipDocumentProps) 
                 ["Overtime", payslip.earnings.overtime],
                 ["Bonus", payslip.earnings.bonus],
                 ["Commissions", payslip.earnings.commissions],
+                ...(payslip.earnings.customEarnings || []).map((ce) => [ce.name, ce.amount]),
               ].filter(([, v]) => (v as number) > 0).map(([label, val]) => (
                 <tr key={label as string} style={{ borderBottom: "1px solid #eee" }}>
                   <td style={{ padding: "6px 0", color: "#555" }}>{label as string}</td>
@@ -140,6 +141,7 @@ export function PayslipDocument({ payslip, month, year }: PayslipDocumentProps) 
                 ["SOCSO", payslip.deductions.socsoEmployee],
                 ["EIS (0.2%)", payslip.deductions.eisEmployee],
                 ["PCB / Tax", payslip.deductions.pcb],
+                ...(payslip.deductions.customDeductions || []).map((cd) => [cd.name, cd.amount]),
               ].filter(([, v]) => (v as number) > 0).map(([label, val]) => (
                 <tr key={label as string} style={{ borderBottom: "1px solid #eee" }}>
                   <td style={{ padding: "6px 0", color: "#555" }}>{label as string}</td>

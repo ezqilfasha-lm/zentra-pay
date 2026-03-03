@@ -1,7 +1,8 @@
-import { LayoutDashboard, Users, Calculator, FileText, Settings, Building2 } from "lucide-react";
+import { LayoutDashboard, Users, Calculator, FileText, Settings, Building2, LogOut } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
 import { usePayrollStore } from "@/stores/payrollStore";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   Sidebar,
   SidebarContent,
@@ -29,7 +30,8 @@ export function AppSidebar() {
   const collapsed = state === "collapsed";
   const location = useLocation();
   const currentPath = location.pathname;
-  const { companyName, adminUser } = usePayrollStore();
+  const { companyName } = usePayrollStore();
+  const { user, role, signOut } = useAuth();
 
   return (
     <Sidebar collapsible="icon">
@@ -79,10 +81,19 @@ export function AppSidebar() {
 
       <SidebarFooter className="px-4 py-4">
         {!collapsed && (
-          <div className="rounded-lg bg-sidebar-accent/50 px-3 py-2.5">
-            <p className="text-[10px] text-sidebar-foreground/40 uppercase tracking-wider">Logged in as</p>
-            <p className="text-xs font-medium text-sidebar-foreground mt-0.5">{adminUser.name}</p>
-            <p className="text-[10px] text-sidebar-foreground/50">{adminUser.role}</p>
+          <div className="space-y-2">
+            <div className="rounded-lg bg-sidebar-accent/50 px-3 py-2.5">
+              <p className="text-[10px] text-sidebar-foreground/40 uppercase tracking-wider">Logged in as</p>
+              <p className="text-xs font-medium text-sidebar-foreground mt-0.5 truncate">{user?.email}</p>
+              <p className="text-[10px] text-sidebar-foreground/50 capitalize">{role}</p>
+            </div>
+            <button
+              onClick={signOut}
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign Out
+            </button>
           </div>
         )}
       </SidebarFooter>

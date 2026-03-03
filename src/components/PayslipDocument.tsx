@@ -154,13 +154,27 @@ export function PayslipDocument({ payslip, month, year }: PayslipDocumentProps) 
       </div>
 
       {/* Net Pay Box */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: 20, backgroundColor: "#1a3a6b", borderRadius: 10, marginBottom: 24 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: 20, backgroundColor: "#1a3a6b", borderRadius: 10, marginBottom: 16 }}>
         <div>
           <p style={{ fontSize: 11, color: "rgba(255,255,255,0.6)", margin: 0, textTransform: "uppercase", letterSpacing: 2 }}>Net Salary Payable</p>
           <p style={{ fontSize: 28, fontWeight: 800, color: "#fff", margin: "4px 0 0", fontFamily: "JetBrains Mono, monospace" }}>{fmt(payslip.netPay)}</p>
         </div>
         {qrUrl && <img src={qrUrl} alt="QR" style={{ width: 100, height: 100, borderRadius: 6 }} />}
       </div>
+
+      {/* Total Employer Cost */}
+      {(() => {
+        const totalEmployerCost = payslip.grossPay + payslip.employerContributions.epfEmployer + payslip.employerContributions.socsoEmployer + payslip.employerContributions.eisEmployer;
+        return (
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: 16, backgroundColor: "#f0f4f8", borderRadius: 8, border: "1px solid #d0d9e6", marginBottom: 24 }}>
+            <div>
+              <p style={{ fontSize: 10, color: "#666", margin: 0, textTransform: "uppercase", letterSpacing: 1.5 }}>Total Employer Cost for This Employee</p>
+              <p style={{ fontSize: 10, color: "#999", margin: "2px 0 0" }}>Gross Pay + EPF Employer + SOCSO Employer + EIS Employer</p>
+            </div>
+            <p style={{ fontSize: 20, fontWeight: 700, color: "#1a3a6b", margin: 0, fontFamily: "JetBrains Mono, monospace" }}>{fmt(totalEmployerCost)}</p>
+          </div>
+        );
+      })()}
 
       {/* Footer */}
       <div style={{ borderTop: "1px solid #eee", paddingTop: 12 }}>

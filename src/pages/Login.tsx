@@ -53,17 +53,18 @@ export default function Login() {
       toast({ title: "Signup failed", description: error.message, variant: "destructive" });
     } else {
       toast({ title: "Account created", description: "Check your email to confirm, or log in if auto-confirmed." });
+      navigate("/");
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+    <div className="min-h-screen flex flex-col items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-primary">
             <Building2 className="h-6 w-6 text-primary-foreground" />
           </div>
-          <CardTitle className="text-2xl font-bold">PayrollPro Malaysia</CardTitle>
+          <CardTitle className="text-2xl font-bold">Payroll Pay</CardTitle>
           <CardDescription>Payroll management made simple</CardDescription>
         </CardHeader>
         <CardContent>
@@ -111,6 +112,9 @@ export default function Login() {
           </Tabs>
         </CardContent>
       </Card>
+      <p className="mt-6 text-xs text-muted-foreground">
+        Developed by <span className="font-semibold text-foreground/70">Fashatron Solutions</span>
+      </p>
     </div>
   );
 }

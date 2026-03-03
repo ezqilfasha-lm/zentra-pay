@@ -1,0 +1,127 @@
+import { useState } from "react";
+import { AppLayout } from "@/components/AppLayout";
+import { usePayrollStore } from "@/stores/payrollStore";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { Plus, Lock, Eye } from "lucide-react";
+import { toast } from "sonner";
+import { useNavigate } from "react-router-dom";
+
+const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+const Payroll = () => {
+  const { payrollRuns, payslips, createPayrollRun, finalizePayrollRun } = usePayrollStore();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [month, setMonth] = useState("3");
+  const [year, setYear] = useState("2026");
+  const navigate = useNavigate();
+
+  const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
+
+  const handleCreate = () => {
+    const m = parseInt(month);
+    const y = parseInt(year);
+    const exists = payrollRuns.find((r) => r.month === m && r.year === y);
+    if (exists) { toast.error("Payroll run already exists for this period"); return; }
+    createPayrollRun(m, y);
+    toast.success(`Payroll run created for ${monthNames[m]} ${y}`);
+    setDialogOpen(false);
+  };
+
+  const handleFinalize = (id: string) => {
+    finalizePayrollRun(id);
+    toast.success("Payroll run finalized. Payslips are now locked.");
+  };
+
+  return (
+    <AppLayout title="Payroll Runs">
+      <div className="space-y-6 animate-fade-in">
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-muted-foreground">Manage monthly payroll processing</p>
+          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+            <DialogTrigger asChild>
+              <Button><Plus className="h-4 w-4 mr-2" />New Payroll Run</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Create Payroll Run</DialogTitle></DialogHeader>
+              <div className="grid grid-cols-2 gap-4 mt-4">
+                <div className="space-y-2">
+                  <Label>Month</Label>
+                  <Select value={month} onValueChange={setMonth}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {monthNames.slice(1).map((m, i) => (
+                        <SelectItem key={i + 1} value={(i + 1).toString()}>{m}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Year</Label>
+                  <Select value={year} onValueChange={setYear}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {[2025, 2026, 2027].map((y) => (
+                        <SelectItem key={y} value={y.toString()}>{y}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="flex justify-end gap-3 mt-6">
+                <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+                <Button onClick={handleCreate}>Create Run</Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </div>
+
+        <div className="space-y-4">
+          {payrollRuns.slice().reverse().map((run) => {
+            const runPayslips = payslips.filter((p) => p.payrollRunId === run.id);
+            const totalGross = runPayslips.reduce((s, p) => s + p.grossPay, 0);
+            const totalNet = runPayslips.reduce((s, p) => s + p.netPay, 0);
+
+            return (
+              <div key={run.id} className="bg-card border rounded-xl p-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-3">
+                      <h3 className="text-lg font-semibold text-foreground">{monthNames[run.month]} {run.year}</h3>
+                      <Badge variant={run.status === "FINALIZED" ? "default" : "secondary"}>{run.status}</Badge>
+                    </div>
+                    <div className="flex gap-6 mt-2 text-sm">
+                      <span className="text-muted-foreground">{runPayslips.length} employees</span>
+                      <span className="text-muted-foreground">Gross: <span className="font-mono font-medium text-foreground">{fmt(totalGross)}</span></span>
+                      <span className="text-muted-foreground">Net: <span className="font-mono font-medium text-foreground">{fmt(totalNet)}</span></span>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={() => navigate(`/payslips?run=${run.id}`)}>
+                      <Eye className="h-3.5 w-3.5 mr-1" />View Payslips
+                    </Button>
+                    {run.status === "DRAFT" && (
+                      <Button variant="default" size="sm" onClick={() => handleFinalize(run.id)}>
+                        <Lock className="h-3.5 w-3.5 mr-1" />Finalize
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          {payrollRuns.length === 0 && (
+            <div className="text-center py-16 text-muted-foreground">
+              <p>No payroll runs yet. Create your first payroll run.</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </AppLayout>
+  );
+};
+
+export default Payroll;

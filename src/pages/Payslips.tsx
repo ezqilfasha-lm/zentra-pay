@@ -1,0 +1,122 @@
+import { useState, useRef, useCallback } from "react";
+import { AppLayout } from "@/components/AppLayout";
+import { usePayrollStore } from "@/stores/payrollStore";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Download, Eye, ArrowLeft } from "lucide-react";
+import { PayslipDocument } from "@/components/PayslipDocument";
+import type { Payslip } from "@/domain/types";
+import html2canvas from "html2canvas";
+import jsPDF from "jspdf";
+import { useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
+
+const Payslips = () => {
+  const { payrollRuns, payslips } = usePayrollStore();
+  const [searchParams] = useSearchParams();
+  const defaultRun = searchParams.get("run") || payrollRuns[payrollRuns.length - 1]?.id || "";
+  const [selectedRun, setSelectedRun] = useState(defaultRun);
+  const [selectedPayslip, setSelectedPayslip] = useState<Payslip | null>(null);
+  const payslipRef = useRef<HTMLDivElement>(null);
+
+  const runPayslips = payslips.filter((p) => p.payrollRunId === selectedRun);
+  const run = payrollRuns.find((r) => r.id === selectedRun);
+  const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
+
+  const downloadPDF = useCallback(async () => {
+    if (!payslipRef.current) return;
+    toast.loading("Generating PDF...");
+    try {
+      const canvas = await html2canvas(payslipRef.current, { scale: 2, useCORS: true, backgroundColor: "#ffffff" });
+      const imgData = canvas.toDataURL("image/png");
+      const pdf = new jsPDF("p", "mm", "a4");
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+      pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
+      pdf.save(`payslip-${selectedPayslip?.employee?.name?.replace(/\s+/g, "-")}.pdf`);
+      toast.dismiss();
+      toast.success("PDF downloaded");
+    } catch {
+      toast.dismiss();
+      toast.error("Failed to generate PDF");
+    }
+  }, [selectedPayslip]);
+
+  if (selectedPayslip) {
+    return (
+      <AppLayout title="Payslip">
+        <div className="space-y-4 animate-fade-in">
+          <div className="flex items-center justify-between">
+            <Button variant="ghost" onClick={() => setSelectedPayslip(null)}>
+              <ArrowLeft className="h-4 w-4 mr-2" />Back to list
+            </Button>
+            <Button onClick={downloadPDF}>
+              <Download className="h-4 w-4 mr-2" />Download PDF
+            </Button>
+          </div>
+          <div className="flex justify-center">
+            <div ref={payslipRef}>
+              <PayslipDocument payslip={selectedPayslip} month={run?.month || 0} year={run?.year || 0} />
+            </div>
+          </div>
+        </div>
+      </AppLayout>
+    );
+  }
+
+  return (
+    <AppLayout title="Payslips">
+      <div className="space-y-6 animate-fade-in">
+        <div className="flex items-center justify-between">
+          <div className="w-64">
+            <Select value={selectedRun} onValueChange={setSelectedRun}>
+              <SelectTrigger><SelectValue placeholder="Select payroll run" /></SelectTrigger>
+              <SelectContent>
+                {payrollRuns.map((r) => (
+                  <SelectItem key={r.id} value={r.id}>{monthNames[r.month]} {r.year}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div className="bg-card border rounded-xl overflow-hidden">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="table-header">
+                <th className="text-left py-3 px-4">Employee</th>
+                <th className="text-left py-3 px-4">Position</th>
+                <th className="text-right py-3 px-4">Gross Pay</th>
+                <th className="text-right py-3 px-4">Deductions</th>
+                <th className="text-right py-3 px-4">Net Pay</th>
+                <th className="text-center py-3 px-4">View</th>
+              </tr>
+            </thead>
+            <tbody>
+              {runPayslips.map((ps) => (
+                <tr key={ps.id} className="border-b border-border/50 last:border-0 hover:bg-muted/30 transition-colors">
+                  <td className="py-3 px-4 font-medium text-foreground">{ps.employee?.name}</td>
+                  <td className="py-3 px-4 text-muted-foreground">{ps.employee?.position}</td>
+                  <td className="py-3 px-4 text-right font-mono">{fmt(ps.grossPay)}</td>
+                  <td className="py-3 px-4 text-right font-mono text-destructive">{fmt(ps.totalDeductions)}</td>
+                  <td className="py-3 px-4 text-right font-mono font-semibold">{fmt(ps.netPay)}</td>
+                  <td className="py-3 px-4 text-center">
+                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setSelectedPayslip(ps)}>
+                      <Eye className="h-3.5 w-3.5" />
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+              {runPayslips.length === 0 && (
+                <tr><td colSpan={6} className="py-12 text-center text-muted-foreground">Select a payroll run to view payslips</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </AppLayout>
+  );
+};
+
+export default Payslips;

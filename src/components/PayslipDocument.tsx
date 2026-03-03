@@ -77,7 +77,7 @@ export function PayslipDocument({ payslip, month, year, shareUrl }: PayslipDocum
       </div>
 
       {/* Employee Info */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 28, padding: 16, backgroundColor: "#f8f9fb", borderRadius: 8 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 16, marginBottom: 28, padding: 16, backgroundColor: "#f8f9fb", borderRadius: 8 }}>
         <div>
           <p style={{ fontSize: 10, color: "#888", margin: 0, textTransform: "uppercase", letterSpacing: 1 }}>Employee Name</p>
           <p style={{ fontSize: 14, fontWeight: 600, margin: "2px 0 0" }}>{emp?.name}</p>
@@ -93,6 +93,10 @@ export function PayslipDocument({ payslip, month, year, shareUrl }: PayslipDocum
         <div>
           <p style={{ fontSize: 10, color: "#888", margin: 0, textTransform: "uppercase", letterSpacing: 1 }}>EPF No.</p>
           <p style={{ fontSize: 13, fontFamily: "JetBrains Mono, monospace", margin: "2px 0 0" }}>{emp?.epfNumber}</p>
+        </div>
+        <div>
+          <p style={{ fontSize: 10, color: "#888", margin: 0, textTransform: "uppercase", letterSpacing: 1 }}>SOCSO No.</p>
+          <p style={{ fontSize: 13, fontFamily: "JetBrains Mono, monospace", margin: "2px 0 0" }}>{emp?.socsoNumber}</p>
         </div>
       </div>
 

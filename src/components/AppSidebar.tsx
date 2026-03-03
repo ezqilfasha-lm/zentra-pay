@@ -43,7 +43,7 @@ export function AppSidebar() {
           {!collapsed && (
             <div className="flex flex-col">
               <span className="text-sm font-bold text-sidebar-foreground tracking-tight">{companyName}</span>
-              <span className="text-[10px] text-sidebar-foreground/50 uppercase tracking-widest">Payroll</span>
+              <span className="text-[10px] text-sidebar-foreground/50 uppercase tracking-widest">Payroll Pay</span>
             </div>
           )}
         </div>

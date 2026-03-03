@@ -44,11 +44,11 @@ const Employees = () => {
   );
 
   const [form, setForm] = useState({
-    name: "", icNumber: "", position: "", taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: "", allowances: "", dateJoined: "", status: "ACTIVE" as EmployeeStatus,
+    name: "", email: "", icNumber: "", position: "", taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: "", allowances: "", dateJoined: "", status: "ACTIVE" as EmployeeStatus,
   });
 
   const resetForm = () => {
-    setForm({ name: "", icNumber: "", position: "", taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: "", allowances: "", dateJoined: "", status: "ACTIVE" });
+    setForm({ name: "", email: "", icNumber: "", position: "", taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: "", allowances: "", dateJoined: "", status: "ACTIVE" });
     setEditingEmployee(null);
     setCustomItems([]);
   };
@@ -58,7 +58,7 @@ const Employees = () => {
   const openEdit = (emp: Employee) => {
     setEditingEmployee(emp);
     setForm({
-      name: emp.name, icNumber: emp.icNumber, position: emp.position,
+      name: emp.name, email: emp.email || "", icNumber: emp.icNumber, position: emp.position,
       taxNumber: emp.taxNumber, epfNumber: emp.epfNumber, socsoNumber: emp.socsoNumber,
       eisNumber: emp.eisNumber, basicSalary: emp.basicSalary.toString(),
       allowances: emp.allowances.toString(), dateJoined: emp.dateJoined, status: emp.status,
@@ -76,7 +76,7 @@ const Employees = () => {
     const validItems = customItems.filter((i) => i.name.trim() && i.amount > 0);
 
     const data = {
-      name: form.name.trim(), icNumber: form.icNumber.trim(), position: form.position.trim(),
+      name: form.name.trim(), email: form.email.trim() || undefined, icNumber: form.icNumber.trim(), position: form.position.trim(),
       taxNumber: form.taxNumber.trim(), epfNumber: form.epfNumber.trim(), socsoNumber: form.socsoNumber.trim(),
       eisNumber: form.eisNumber.trim(), basicSalary: parseFloat(form.basicSalary),
       allowances: parseFloat(form.allowances) || 0, dateJoined: form.dateJoined, status: form.status,
@@ -150,6 +150,7 @@ const Employees = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
                 <div className="space-y-2"><Label>Full Name *</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
                 <div className="space-y-2"><Label>IC Number *</Label><Input value={form.icNumber} onChange={(e) => setForm({ ...form, icNumber: e.target.value })} placeholder="XXXXXX-XX-XXXX" /></div>
+                <div className="space-y-2"><Label>Email (Optional)</Label><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="employee@email.com" /></div>
                 <div className="space-y-2"><Label>Position</Label><Input value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} /></div>
                 <div className="space-y-2"><Label>Tax Number</Label><Input value={form.taxNumber} onChange={(e) => setForm({ ...form, taxNumber: e.target.value })} /></div>
                 <div className="space-y-2"><Label>EPF Number</Label><Input value={form.epfNumber} onChange={(e) => setForm({ ...form, epfNumber: e.target.value })} /></div>

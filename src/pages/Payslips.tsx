@@ -126,9 +126,10 @@ const Payslips = () => {
   }, [pdfUploaded, selectedPayslip, generatePdfBlob, uploadPdf]);
 
   const openEmailDialog = useCallback(() => {
-    setEmailAddress("");
+    // Auto-fill email from employee record if available
+    setEmailAddress(selectedPayslip?.employee?.email || "");
     setEmailDialogOpen(true);
-  }, []);
+  }, [selectedPayslip]);
 
   const sendPayslipEmail = useCallback(async () => {
     if (!selectedPayslip || !emailAddress) return;

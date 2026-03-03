@@ -7,19 +7,21 @@ interface PayslipDocumentProps {
   payslip: Payslip;
   month: number;
   year: number;
+  shareUrl?: string;
 }
 
 const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-export function PayslipDocument({ payslip, month, year }: PayslipDocumentProps) {
+export function PayslipDocument({ payslip, month, year, shareUrl }: PayslipDocumentProps) {
   const [qrUrl, setQrUrl] = useState("");
   const { companyName, companyRegistration, companyAddress } = usePayrollStore();
   const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
   const emp = payslip.employee;
 
   useEffect(() => {
-    // Build a human-readable text summary for QR scanning
-    const lines = [
+    // If a share URL is provided, QR encodes that URL for direct PDF download
+    // Otherwise, fall back to encoding payslip summary text
+    const qrContent = shareUrl || [
       `PAYSLIP — ${monthNames[month]} ${year}`,
       `Ref: ${payslip.id}`,
       ``,
@@ -42,30 +44,21 @@ export function PayslipDocument({ payslip, month, year }: PayslipDocumentProps) 
       `--- DEDUCTIONS ---`,
       `EPF (11%): RM ${payslip.deductions.epfEmployee.toFixed(2)}`,
       `SOCSO: RM ${payslip.deductions.socsoEmployee.toFixed(2)}`,
-      `EIS: RM ${payslip.deductions.eisEmployee.toFixed(2)}`,
+      `EIS (0.2%): RM ${payslip.deductions.eisEmployee.toFixed(2)}`,
       payslip.deductions.pcb > 0 ? `PCB/Tax: RM ${payslip.deductions.pcb.toFixed(2)}` : '',
       `Total Deductions: RM ${payslip.totalDeductions.toFixed(2)}`,
       ``,
       `NET PAY: RM ${payslip.netPay.toFixed(2)}`,
-      ``,
-      `--- EMPLOYER CONTRIBUTIONS ---`,
-      `EPF Employer: RM ${payslip.employerContributions.epfEmployer.toFixed(2)}`,
-      `SOCSO Employer: RM ${payslip.employerContributions.socsoEmployer.toFixed(2)}`,
-      `EIS Employer: RM ${payslip.employerContributions.eisEmployer.toFixed(2)}`,
-      `Total Employer Cost: RM ${(payslip.grossPay + payslip.employerContributions.epfEmployer + payslip.employerContributions.socsoEmployer + payslip.employerContributions.eisEmployer).toFixed(2)}`,
     ].filter(Boolean).join('\n');
 
-    QRCode.toDataURL(lines, { width: 200, margin: 1, errorCorrectionLevel: "L" }).then(setQrUrl).catch(() => {
-      // Fallback: compact version if too large
+    QRCode.toDataURL(qrContent, { width: 200, margin: 1, errorCorrectionLevel: shareUrl ? "M" : "L" }).then(setQrUrl).catch(() => {
       const compact = [
         `${emp?.name} | ${monthNames[month]} ${year}`,
-        `Gross: RM ${payslip.grossPay.toFixed(2)}`,
         `Net: RM ${payslip.netPay.toFixed(2)}`,
-        `Ded: RM ${payslip.totalDeductions.toFixed(2)}`,
       ].join('\n');
       QRCode.toDataURL(compact, { width: 200, margin: 1 }).then(setQrUrl);
     });
-  }, [payslip, month, year, companyName, companyRegistration, companyAddress, emp]);
+  }, [payslip, month, year, companyName, companyRegistration, companyAddress, emp, shareUrl]);
 
   return (
     <div style={{ width: 794, padding: 40, backgroundColor: "#ffffff", fontFamily: "Inter, system-ui, sans-serif", color: "#1a1a2e" }}>

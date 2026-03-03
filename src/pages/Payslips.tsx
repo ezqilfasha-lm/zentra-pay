@@ -3,13 +3,20 @@ import { AppLayout } from "@/components/AppLayout";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Download, Eye, ArrowLeft } from "lucide-react";
+import { Download, Eye, ArrowLeft, Share2, Copy, Check } from "lucide-react";
 import { PayslipDocument } from "@/components/PayslipDocument";
 import type { Payslip } from "@/domain/types";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+
+function getPublicPdfUrl(payslipId: string) {
+  return `${SUPABASE_URL}/storage/v1/object/public/payslips/${payslipId}.pdf`;
+}
 
 const Payslips = () => {
   const { payrollRuns, payslips } = usePayrollStore();
@@ -17,6 +24,8 @@ const Payslips = () => {
   const defaultRun = searchParams.get("run") || payrollRuns[payrollRuns.length - 1]?.id || "";
   const [selectedRun, setSelectedRun] = useState(defaultRun);
   const [selectedPayslip, setSelectedPayslip] = useState<Payslip | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const payslipRef = useRef<HTMLDivElement>(null);
 
   const runPayslips = payslips.filter((p) => p.payrollRunId === selectedRun);
@@ -24,40 +33,110 @@ const Payslips = () => {
   const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
 
+  const shareUrl = selectedPayslip ? getPublicPdfUrl(selectedPayslip.id) : undefined;
+
+  const generatePdfBlob = useCallback(async (): Promise<Blob | null> => {
+    if (!payslipRef.current) return null;
+    const canvas = await html2canvas(payslipRef.current, { scale: 2, useCORS: true, backgroundColor: "#ffffff" });
+    const imgData = canvas.toDataURL("image/png");
+    const pdf = new jsPDF("p", "mm", "a4");
+    const pdfWidth = pdf.internal.pageSize.getWidth();
+    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+    pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
+    return pdf.output("blob");
+  }, []);
+
+  const uploadPdf = useCallback(async (blob: Blob, payslipId: string) => {
+    const filePath = `${payslipId}.pdf`;
+    const { error } = await supabase.storage
+      .from("payslips")
+      .upload(filePath, blob, { contentType: "application/pdf", upsert: true });
+    if (error) throw error;
+    return getPublicPdfUrl(payslipId);
+  }, []);
+
   const downloadPDF = useCallback(async () => {
-    if (!payslipRef.current) return;
+    if (!payslipRef.current || !selectedPayslip) return;
     toast.loading("Generating PDF...");
     try {
-      const canvas = await html2canvas(payslipRef.current, { scale: 2, useCORS: true, backgroundColor: "#ffffff" });
-      const imgData = canvas.toDataURL("image/png");
-      const pdf = new jsPDF("p", "mm", "a4");
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-      pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
-      pdf.save(`payslip-${selectedPayslip?.employee?.name?.replace(/\s+/g, "-")}.pdf`);
+      const blob = await generatePdfBlob();
+      if (!blob) throw new Error("Failed to generate");
+      
+      // Download locally
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `payslip-${selectedPayslip.employee?.name?.replace(/\s+/g, "-")}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+
+      // Also upload to cloud storage
+      await uploadPdf(blob, selectedPayslip.id);
+      
       toast.dismiss();
-      toast.success("PDF downloaded");
+      toast.success("PDF downloaded & uploaded to cloud");
     } catch {
       toast.dismiss();
       toast.error("Failed to generate PDF");
     }
+  }, [selectedPayslip, generatePdfBlob, uploadPdf]);
+
+  const sharePDF = useCallback(async () => {
+    if (!payslipRef.current || !selectedPayslip) return;
+    setIsUploading(true);
+    toast.loading("Generating & uploading PDF...");
+    try {
+      const blob = await generatePdfBlob();
+      if (!blob) throw new Error("Failed to generate");
+      const url = await uploadPdf(blob, selectedPayslip.id);
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 3000);
+      toast.dismiss();
+      toast.success("PDF uploaded! Link copied to clipboard.");
+    } catch (err) {
+      toast.dismiss();
+      toast.error("Failed to upload PDF");
+      console.error(err);
+    } finally {
+      setIsUploading(false);
+    }
+  }, [selectedPayslip, generatePdfBlob, uploadPdf]);
+
+  const copyShareLink = useCallback(async () => {
+    if (!selectedPayslip) return;
+    const url = getPublicPdfUrl(selectedPayslip.id);
+    await navigator.clipboard.writeText(url);
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 3000);
+    toast.success("Link copied!");
   }, [selectedPayslip]);
 
   if (selectedPayslip) {
     return (
       <AppLayout title="Payslip">
         <div className="space-y-4 animate-fade-in">
-          <div className="flex items-center justify-between">
-            <Button variant="ghost" onClick={() => setSelectedPayslip(null)}>
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <Button variant="ghost" onClick={() => { setSelectedPayslip(null); setCopiedLink(false); }}>
               <ArrowLeft className="h-4 w-4 mr-2" />Back to list
             </Button>
-            <Button onClick={downloadPDF}>
-              <Download className="h-4 w-4 mr-2" />Download PDF
-            </Button>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={copyShareLink}>
+                {copiedLink ? <Check className="h-4 w-4 mr-2" /> : <Copy className="h-4 w-4 mr-2" />}
+                {copiedLink ? "Copied!" : "Copy Link"}
+              </Button>
+              <Button variant="secondary" onClick={sharePDF} disabled={isUploading}>
+                <Share2 className="h-4 w-4 mr-2" />
+                {isUploading ? "Uploading..." : "Share PDF"}
+              </Button>
+              <Button onClick={downloadPDF}>
+                <Download className="h-4 w-4 mr-2" />Download PDF
+              </Button>
+            </div>
           </div>
           <div className="flex justify-center">
             <div ref={payslipRef}>
-              <PayslipDocument payslip={selectedPayslip} month={run?.month || 0} year={run?.year || 0} />
+              <PayslipDocument payslip={selectedPayslip} month={run?.month || 0} year={run?.year || 0} shareUrl={shareUrl} />
             </div>
           </div>
         </div>

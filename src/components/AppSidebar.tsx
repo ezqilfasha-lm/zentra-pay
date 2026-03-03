@@ -1,6 +1,7 @@
 import { LayoutDashboard, Users, Calculator, FileText, Settings, Building2 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
+import { usePayrollStore } from "@/stores/payrollStore";
 import {
   Sidebar,
   SidebarContent,
@@ -28,6 +29,7 @@ export function AppSidebar() {
   const collapsed = state === "collapsed";
   const location = useLocation();
   const currentPath = location.pathname;
+  const { companyName, adminUser } = usePayrollStore();
 
   return (
     <Sidebar collapsible="icon">
@@ -38,8 +40,8 @@ export function AppSidebar() {
           </div>
           {!collapsed && (
             <div className="flex flex-col">
-              <span className="text-sm font-bold text-sidebar-foreground tracking-tight">PayrollPro</span>
-              <span className="text-[10px] text-sidebar-foreground/50 uppercase tracking-widest">Malaysia</span>
+              <span className="text-sm font-bold text-sidebar-foreground tracking-tight">{companyName}</span>
+              <span className="text-[10px] text-sidebar-foreground/50 uppercase tracking-widest">Payroll</span>
             </div>
           )}
         </div>
@@ -79,8 +81,8 @@ export function AppSidebar() {
         {!collapsed && (
           <div className="rounded-lg bg-sidebar-accent/50 px-3 py-2.5">
             <p className="text-[10px] text-sidebar-foreground/40 uppercase tracking-wider">Logged in as</p>
-            <p className="text-xs font-medium text-sidebar-foreground mt-0.5">Ahmad Razak</p>
-            <p className="text-[10px] text-sidebar-foreground/50">Admin</p>
+            <p className="text-xs font-medium text-sidebar-foreground mt-0.5">{adminUser.name}</p>
+            <p className="text-[10px] text-sidebar-foreground/50">{adminUser.role}</p>
           </div>
         )}
       </SidebarFooter>

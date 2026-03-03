@@ -3,7 +3,7 @@ import { calculatePayroll } from "./payrollEngine";
 
 export const demoCompany: Company = {
   id: "comp-001",
-  name: "Klinik Harmoni Sdn Bhd",
+  name: "Poliklinik Perdana",
   registrationNumber: "1234567-X",
   address: "No. 15, Jalan Bukit Bintang, 55100 Kuala Lumpur, Malaysia",
   logoUrl: undefined,
@@ -14,7 +14,7 @@ export const demoUser: User = {
   id: "user-001",
   companyId: "comp-001",
   name: "Ahmad Razak",
-  email: "ahmad@klinikharmoni.com",
+  email: "ahmad@poliklinikperdana.com",
   role: "ADMIN",
   createdAt: "2024-01-15",
 };

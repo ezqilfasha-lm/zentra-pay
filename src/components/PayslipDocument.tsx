@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Payslip } from "@/domain/types";
-import { demoCompany } from "@/domain/seedData";
+import { usePayrollStore } from "@/stores/payrollStore";
 import QRCode from "qrcode";
 
 interface PayslipDocumentProps {
@@ -13,29 +13,49 @@ const monthNames = ["", "January", "February", "March", "April", "May", "June", 
 
 export function PayslipDocument({ payslip, month, year }: PayslipDocumentProps) {
   const [qrUrl, setQrUrl] = useState("");
+  const { companyName, companyRegistration, companyAddress } = usePayrollStore();
   const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
   const emp = payslip.employee;
 
   useEffect(() => {
-    const hash = btoa(JSON.stringify({
-      pid: payslip.id,
-      eid: payslip.employeeId,
-      cid: demoCompany.id,
-      m: month,
-      y: year,
-      sig: payslip.netPay.toFixed(2),
-    }));
-    QRCode.toDataURL(hash, { width: 80, margin: 1 }).then(setQrUrl);
-  }, [payslip, month, year]);
+    // Encode full payslip data into QR as a data URL that can be rendered
+    const payslipData = {
+      company: { name: companyName, reg: companyRegistration, address: companyAddress },
+      employee: { name: emp?.name, ic: emp?.icNumber, position: emp?.position, epf: emp?.epfNumber },
+      period: `${monthNames[month]} ${year}`,
+      ref: payslip.id,
+      earnings: payslip.earnings,
+      deductions: payslip.deductions,
+      employerContributions: payslip.employerContributions,
+      grossPay: payslip.grossPay,
+      totalDeductions: payslip.totalDeductions,
+      netPay: payslip.netPay,
+    };
+    const jsonStr = JSON.stringify(payslipData);
+    // Use a data URI so scanning shows the payslip JSON directly
+    const dataUri = `data:application/json;base64,${btoa(jsonStr)}`;
+    QRCode.toDataURL(dataUri, { width: 100, margin: 1, errorCorrectionLevel: "L" }).then(setQrUrl).catch(() => {
+      // Fallback: if data is too large, use compact version
+      const compact = JSON.stringify({
+        ref: payslip.id,
+        emp: emp?.name,
+        period: `${month}/${year}`,
+        gross: payslip.grossPay,
+        net: payslip.netPay,
+        ded: payslip.totalDeductions,
+      });
+      QRCode.toDataURL(btoa(compact), { width: 100, margin: 1 }).then(setQrUrl);
+    });
+  }, [payslip, month, year, companyName, companyRegistration, companyAddress, emp]);
 
   return (
     <div style={{ width: 794, padding: 40, backgroundColor: "#ffffff", fontFamily: "Inter, system-ui, sans-serif", color: "#1a1a2e" }}>
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 32, borderBottom: "3px solid #1a3a6b", paddingBottom: 20 }}>
         <div>
-          <h1 style={{ fontSize: 22, fontWeight: 700, color: "#1a3a6b", margin: 0 }}>{demoCompany.name}</h1>
-          <p style={{ fontSize: 11, color: "#666", margin: "4px 0 0" }}>{demoCompany.registrationNumber}</p>
-          <p style={{ fontSize: 11, color: "#666", margin: "2px 0 0", maxWidth: 350 }}>{demoCompany.address}</p>
+          <h1 style={{ fontSize: 22, fontWeight: 700, color: "#1a3a6b", margin: 0 }}>{companyName}</h1>
+          <p style={{ fontSize: 11, color: "#666", margin: "4px 0 0" }}>{companyRegistration}</p>
+          <p style={{ fontSize: 11, color: "#666", margin: "2px 0 0", maxWidth: 350 }}>{companyAddress}</p>
         </div>
         <div style={{ textAlign: "right" }}>
           <h2 style={{ fontSize: 14, fontWeight: 600, color: "#1a3a6b", margin: 0, textTransform: "uppercase", letterSpacing: 2 }}>Payslip</h2>
@@ -139,14 +159,14 @@ export function PayslipDocument({ payslip, month, year }: PayslipDocumentProps) 
           <p style={{ fontSize: 11, color: "rgba(255,255,255,0.6)", margin: 0, textTransform: "uppercase", letterSpacing: 2 }}>Net Salary Payable</p>
           <p style={{ fontSize: 28, fontWeight: 800, color: "#fff", margin: "4px 0 0", fontFamily: "JetBrains Mono, monospace" }}>{fmt(payslip.netPay)}</p>
         </div>
-        {qrUrl && <img src={qrUrl} alt="QR" style={{ width: 80, height: 80, borderRadius: 6 }} />}
+        {qrUrl && <img src={qrUrl} alt="QR" style={{ width: 100, height: 100, borderRadius: 6 }} />}
       </div>
 
       {/* Footer */}
       <div style={{ borderTop: "1px solid #eee", paddingTop: 12 }}>
         <p style={{ fontSize: 9, color: "#aaa", margin: 0, textAlign: "center" }}>
-          This is a computer-generated payslip and does not require a signature. For queries, contact HR at {demoCompany.name}.
-          Generated on {new Date().toLocaleDateString("en-MY")}.
+          This is a computer-generated payslip and does not require a signature. For queries, contact HR at {companyName}.
+          Generated on {new Date().toLocaleDateString("en-MY")}. Scan QR code to view payslip data.
         </p>
       </div>
     </div>

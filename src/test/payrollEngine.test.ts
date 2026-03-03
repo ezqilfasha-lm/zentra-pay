@@ -55,4 +55,42 @@ describe("payrollEngine", () => {
       expect(result.totalDeductions).toBeGreaterThan(0);
     }
   });
+
+  it("includes custom earnings and deductions in payroll", () => {
+    const emp = {
+      ...demoEmployees[0],
+      customPayItems: [
+        { id: "ci-1", name: "Housing Allowance", type: "earning" as const, frequency: "fixed" as const, amount: 500, affectsStatutory: false, active: true },
+        { id: "ci-2", name: "Loan Repayment", type: "deduction" as const, frequency: "fixed" as const, amount: 200, affectsStatutory: false, active: true },
+        { id: "ci-3", name: "Inactive Item", type: "earning" as const, frequency: "fixed" as const, amount: 999, affectsStatutory: false, active: false },
+      ],
+    };
+    const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+
+    // Gross should include Housing Allowance (500) but not inactive item
+    expect(result.grossPay).toBe(10000 + 500);
+    // Custom earnings should appear
+    expect(result.earnings.customEarnings).toHaveLength(1);
+    expect(result.earnings.customEarnings![0].name).toBe("Housing Allowance");
+    // Custom deductions should appear
+    expect(result.deductions.customDeductions).toHaveLength(1);
+    expect(result.deductions.customDeductions![0].amount).toBe(200);
+    // Total deductions should include loan repayment
+    expect(result.totalDeductions).toBeGreaterThan(0);
+    // Net = gross - total deductions (including custom deduction)
+    expect(result.netPay).toBe(result.grossPay - result.totalDeductions);
+  });
+
+  it("handles percentage-based custom items", () => {
+    const emp = {
+      ...demoEmployees[0], // basic 8500
+      customPayItems: [
+        { id: "ci-1", name: "Performance Bonus", type: "earning" as const, frequency: "percentage" as const, amount: 10, affectsStatutory: true, active: true },
+      ],
+    };
+    const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+    // 10% of 8500 basic = 850
+    expect(result.earnings.customEarnings![0].amount).toBe(850);
+    expect(result.grossPay).toBe(10000 + 850);
+  });
 });

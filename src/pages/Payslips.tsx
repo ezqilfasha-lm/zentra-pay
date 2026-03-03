@@ -26,6 +26,7 @@ const Payslips = () => {
   const [selectedPayslip, setSelectedPayslip] = useState<Payslip | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [pdfUploaded, setPdfUploaded] = useState(false);
   const payslipRef = useRef<HTMLDivElement>(null);
 
   const runPayslips = payslips.filter((p) => p.payrollRunId === selectedRun);
@@ -33,7 +34,8 @@ const Payslips = () => {
   const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
 
-  const shareUrl = selectedPayslip ? getPublicPdfUrl(selectedPayslip.id) : undefined;
+  // Only pass shareUrl to QR after upload so the QR is always valid
+  const shareUrl = (selectedPayslip && pdfUploaded) ? getPublicPdfUrl(selectedPayslip.id) : undefined;
 
   const generatePdfBlob = useCallback(async (): Promise<Blob | null> => {
     if (!payslipRef.current) return null;
@@ -62,42 +64,51 @@ const Payslips = () => {
       const blob = await generatePdfBlob();
       if (!blob) throw new Error("Failed to generate");
       
-      // Download locally
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
       a.download = `payslip-${selectedPayslip.employee?.name?.replace(/\s+/g, "-")}.pdf`;
       a.click();
       URL.revokeObjectURL(url);
-
-      // Also upload to cloud storage
-      await uploadPdf(blob, selectedPayslip.id);
       
       toast.dismiss();
-      toast.success("PDF downloaded & uploaded to cloud");
+      toast.success("PDF downloaded");
     } catch {
       toast.dismiss();
       toast.error("Failed to generate PDF");
     }
-  }, [selectedPayslip, generatePdfBlob, uploadPdf]);
+  }, [selectedPayslip, generatePdfBlob]);
 
+  // Two-pass share: 
+  // 1. First render has QR with the share URL
+  // 2. Wait for QR to update, then capture & upload
   const sharePDF = useCallback(async () => {
     if (!payslipRef.current || !selectedPayslip) return;
     setIsUploading(true);
-    toast.loading("Generating & uploading PDF...");
+    toast.loading("Generating shareable PDF...");
     try {
+      // Step 1: Mark as uploaded so the QR updates to show the download URL
+      setPdfUploaded(true);
+
+      // Step 2: Wait for re-render with the QR containing the share URL
+      await new Promise((r) => setTimeout(r, 1500));
+
+      // Step 3: Now capture the PDF (which has the correct QR)
       const blob = await generatePdfBlob();
       if (!blob) throw new Error("Failed to generate");
+
+      // Step 4: Upload
       const url = await uploadPdf(blob, selectedPayslip.id);
       await navigator.clipboard.writeText(url);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 3000);
       toast.dismiss();
-      toast.success("PDF uploaded! Link copied to clipboard.");
+      toast.success("PDF uploaded! Link copied to clipboard. QR code now points to the PDF.");
     } catch (err) {
       toast.dismiss();
       toast.error("Failed to upload PDF");
       console.error(err);
+      setPdfUploaded(false);
     } finally {
       setIsUploading(false);
     }
@@ -117,23 +128,30 @@ const Payslips = () => {
       <AppLayout title="Payslip">
         <div className="space-y-4 animate-fade-in">
           <div className="flex items-center justify-between flex-wrap gap-2">
-            <Button variant="ghost" onClick={() => { setSelectedPayslip(null); setCopiedLink(false); }}>
+            <Button variant="ghost" onClick={() => { setSelectedPayslip(null); setCopiedLink(false); setPdfUploaded(false); }}>
               <ArrowLeft className="h-4 w-4 mr-2" />Back to list
             </Button>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={copyShareLink}>
-                {copiedLink ? <Check className="h-4 w-4 mr-2" /> : <Copy className="h-4 w-4 mr-2" />}
-                {copiedLink ? "Copied!" : "Copy Link"}
-              </Button>
+              {pdfUploaded && (
+                <Button variant="outline" onClick={copyShareLink}>
+                  {copiedLink ? <Check className="h-4 w-4 mr-2" /> : <Copy className="h-4 w-4 mr-2" />}
+                  {copiedLink ? "Copied!" : "Copy Link"}
+                </Button>
+              )}
               <Button variant="secondary" onClick={sharePDF} disabled={isUploading}>
                 <Share2 className="h-4 w-4 mr-2" />
-                {isUploading ? "Uploading..." : "Share PDF"}
+                {isUploading ? "Uploading..." : pdfUploaded ? "Re-share PDF" : "Share PDF"}
               </Button>
               <Button onClick={downloadPDF}>
                 <Download className="h-4 w-4 mr-2" />Download PDF
               </Button>
             </div>
           </div>
+          {pdfUploaded && (
+            <div className="bg-muted/50 border rounded-lg px-4 py-2 text-sm text-muted-foreground text-center">
+              ✅ QR code now links to the downloadable PDF. Employees can scan to view/download.
+            </div>
+          )}
           <div className="flex justify-center">
             <div ref={payslipRef}>
               <PayslipDocument payslip={selectedPayslip} month={run?.month || 0} year={run?.year || 0} shareUrl={shareUrl} />

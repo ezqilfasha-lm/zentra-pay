@@ -3,7 +3,7 @@ import { AppLayout } from "@/components/AppLayout";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Download, Eye, ArrowLeft, Share2, Copy, Check } from "lucide-react";
+import { Download, Eye, ArrowLeft, Share2, Copy, Check, Mail, Send } from "lucide-react";
 import { PayslipDocument } from "@/components/PayslipDocument";
 import type { Payslip } from "@/domain/types";
 import html2canvas from "html2canvas";
@@ -11,6 +11,9 @@ import jsPDF from "jspdf";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 
@@ -19,7 +22,7 @@ function getPublicPdfUrl(payslipId: string) {
 }
 
 const Payslips = () => {
-  const { payrollRuns, payslips } = usePayrollStore();
+  const { payrollRuns, payslips, companyName } = usePayrollStore();
   const [searchParams] = useSearchParams();
   const defaultRun = searchParams.get("run") || payrollRuns[payrollRuns.length - 1]?.id || "";
   const [selectedRun, setSelectedRun] = useState(defaultRun);
@@ -27,6 +30,9 @@ const Payslips = () => {
   const [isUploading, setIsUploading] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [pdfUploaded, setPdfUploaded] = useState(false);
+  const [emailDialogOpen, setEmailDialogOpen] = useState(false);
+  const [emailAddress, setEmailAddress] = useState("");
+  const [isSendingEmail, setIsSendingEmail] = useState(false);
   const payslipRef = useRef<HTMLDivElement>(null);
 
   const runPayslips = payslips.filter((p) => p.payrollRunId === selectedRun);
@@ -34,7 +40,6 @@ const Payslips = () => {
   const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
 
-  // Only pass shareUrl to QR after upload so the QR is always valid
   const shareUrl = (selectedPayslip && pdfUploaded) ? getPublicPdfUrl(selectedPayslip.id) : undefined;
 
   const generatePdfBlob = useCallback(async (): Promise<Blob | null> => {
@@ -63,14 +68,12 @@ const Payslips = () => {
     try {
       const blob = await generatePdfBlob();
       if (!blob) throw new Error("Failed to generate");
-      
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
       a.download = `payslip-${selectedPayslip.employee?.name?.replace(/\s+/g, "-")}.pdf`;
       a.click();
       URL.revokeObjectURL(url);
-      
       toast.dismiss();
       toast.success("PDF downloaded");
     } catch {
@@ -79,31 +82,21 @@ const Payslips = () => {
     }
   }, [selectedPayslip, generatePdfBlob]);
 
-  // Two-pass share: 
-  // 1. First render has QR with the share URL
-  // 2. Wait for QR to update, then capture & upload
   const sharePDF = useCallback(async () => {
     if (!payslipRef.current || !selectedPayslip) return;
     setIsUploading(true);
     toast.loading("Generating shareable PDF...");
     try {
-      // Step 1: Mark as uploaded so the QR updates to show the download URL
       setPdfUploaded(true);
-
-      // Step 2: Wait for re-render with the QR containing the share URL
       await new Promise((r) => setTimeout(r, 1500));
-
-      // Step 3: Now capture the PDF (which has the correct QR)
       const blob = await generatePdfBlob();
       if (!blob) throw new Error("Failed to generate");
-
-      // Step 4: Upload
       const url = await uploadPdf(blob, selectedPayslip.id);
       await navigator.clipboard.writeText(url);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 3000);
       toast.dismiss();
-      toast.success("PDF uploaded! Link copied to clipboard. QR code now points to the PDF.");
+      toast.success("PDF uploaded! Link copied to clipboard.");
     } catch (err) {
       toast.dismiss();
       toast.error("Failed to upload PDF");
@@ -123,6 +116,57 @@ const Payslips = () => {
     toast.success("Link copied!");
   }, [selectedPayslip]);
 
+  const ensurePdfUploaded = useCallback(async () => {
+    if (pdfUploaded || !selectedPayslip || !payslipRef.current) return;
+    setPdfUploaded(true);
+    await new Promise((r) => setTimeout(r, 1500));
+    const blob = await generatePdfBlob();
+    if (!blob) throw new Error("Failed to generate PDF");
+    await uploadPdf(blob, selectedPayslip.id);
+  }, [pdfUploaded, selectedPayslip, generatePdfBlob, uploadPdf]);
+
+  const openEmailDialog = useCallback(() => {
+    setEmailAddress("");
+    setEmailDialogOpen(true);
+  }, []);
+
+  const sendPayslipEmail = useCallback(async () => {
+    if (!selectedPayslip || !emailAddress) return;
+    setIsSendingEmail(true);
+    toast.loading("Sending payslip email...");
+    try {
+      // Ensure PDF is uploaded first
+      await ensurePdfUploaded();
+
+      const pdfUrl = getPublicPdfUrl(selectedPayslip.id);
+
+      const { data, error } = await supabase.functions.invoke("send-payslip-email", {
+        body: {
+          employeeName: selectedPayslip.employee?.name,
+          employeeEmail: emailAddress,
+          companyName,
+          payslipMonth: run?.month,
+          payslipYear: run?.year,
+          pdfUrl,
+          netPay: selectedPayslip.netPay,
+        },
+      });
+
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      toast.dismiss();
+      toast.success(`Payslip emailed to ${emailAddress}`);
+      setEmailDialogOpen(false);
+    } catch (err) {
+      toast.dismiss();
+      toast.error("Failed to send email. Check your Resend API key.");
+      console.error(err);
+    } finally {
+      setIsSendingEmail(false);
+    }
+  }, [selectedPayslip, emailAddress, companyName, run, ensurePdfUploaded]);
+
   if (selectedPayslip) {
     return (
       <AppLayout title="Payslip">
@@ -138,6 +182,9 @@ const Payslips = () => {
                   {copiedLink ? "Copied!" : "Copy Link"}
                 </Button>
               )}
+              <Button variant="outline" onClick={openEmailDialog}>
+                <Mail className="h-4 w-4 mr-2" />Email Payslip
+              </Button>
               <Button variant="secondary" onClick={sharePDF} disabled={isUploading}>
                 <Share2 className="h-4 w-4 mr-2" />
                 {isUploading ? "Uploading..." : pdfUploaded ? "Re-share PDF" : "Share PDF"}
@@ -158,6 +205,53 @@ const Payslips = () => {
             </div>
           </div>
         </div>
+
+        {/* Email Dialog */}
+        <Dialog open={emailDialogOpen} onOpenChange={setEmailDialogOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Mail className="h-5 w-5" />
+                Email Payslip to Employee
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label>Employee</Label>
+                <p className="text-sm font-medium">{selectedPayslip.employee?.name}</p>
+              </div>
+              <div className="space-y-2">
+                <Label>Period</Label>
+                <p className="text-sm text-muted-foreground">{monthNames[run?.month || 0]} {run?.year}</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="email">Employee Email Address</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="employee@email.com"
+                  value={emailAddress}
+                  onChange={(e) => setEmailAddress(e.target.value)}
+                />
+              </div>
+              <div className="bg-muted/50 rounded-lg p-3 text-xs text-muted-foreground space-y-1">
+                <p>📧 The email will include:</p>
+                <ul className="list-disc pl-4 space-y-0.5">
+                  <li>A professional message from {companyName}</li>
+                  <li>Net salary amount highlighted</li>
+                  <li>A button to view & download the PDF payslip</li>
+                </ul>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setEmailDialogOpen(false)}>Cancel</Button>
+              <Button onClick={sendPayslipEmail} disabled={!emailAddress || isSendingEmail}>
+                <Send className="h-4 w-4 mr-2" />
+                {isSendingEmail ? "Sending..." : "Send Email"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </AppLayout>
     );
   }

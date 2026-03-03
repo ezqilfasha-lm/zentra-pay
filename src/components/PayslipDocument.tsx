@@ -18,33 +18,52 @@ export function PayslipDocument({ payslip, month, year }: PayslipDocumentProps) 
   const emp = payslip.employee;
 
   useEffect(() => {
-    // Encode full payslip data into QR as a data URL that can be rendered
-    const payslipData = {
-      company: { name: companyName, reg: companyRegistration, address: companyAddress },
-      employee: { name: emp?.name, ic: emp?.icNumber, position: emp?.position, epf: emp?.epfNumber },
-      period: `${monthNames[month]} ${year}`,
-      ref: payslip.id,
-      earnings: payslip.earnings,
-      deductions: payslip.deductions,
-      employerContributions: payslip.employerContributions,
-      grossPay: payslip.grossPay,
-      totalDeductions: payslip.totalDeductions,
-      netPay: payslip.netPay,
-    };
-    const jsonStr = JSON.stringify(payslipData);
-    // Use a data URI so scanning shows the payslip JSON directly
-    const dataUri = `data:application/json;base64,${btoa(jsonStr)}`;
-    QRCode.toDataURL(dataUri, { width: 100, margin: 1, errorCorrectionLevel: "L" }).then(setQrUrl).catch(() => {
-      // Fallback: if data is too large, use compact version
-      const compact = JSON.stringify({
-        ref: payslip.id,
-        emp: emp?.name,
-        period: `${month}/${year}`,
-        gross: payslip.grossPay,
-        net: payslip.netPay,
-        ded: payslip.totalDeductions,
-      });
-      QRCode.toDataURL(btoa(compact), { width: 100, margin: 1 }).then(setQrUrl);
+    // Build a human-readable text summary for QR scanning
+    const lines = [
+      `PAYSLIP — ${monthNames[month]} ${year}`,
+      `Ref: ${payslip.id}`,
+      ``,
+      `Company: ${companyName}`,
+      `Reg: ${companyRegistration}`,
+      ``,
+      `Employee: ${emp?.name}`,
+      `IC: ${emp?.icNumber}`,
+      `Position: ${emp?.position}`,
+      `EPF No: ${emp?.epfNumber}`,
+      ``,
+      `--- EARNINGS ---`,
+      `Basic Salary: RM ${payslip.earnings.basicSalary.toFixed(2)}`,
+      payslip.earnings.allowances > 0 ? `Allowances: RM ${payslip.earnings.allowances.toFixed(2)}` : '',
+      payslip.earnings.overtime > 0 ? `Overtime: RM ${payslip.earnings.overtime.toFixed(2)}` : '',
+      payslip.earnings.bonus > 0 ? `Bonus: RM ${payslip.earnings.bonus.toFixed(2)}` : '',
+      payslip.earnings.commissions > 0 ? `Commissions: RM ${payslip.earnings.commissions.toFixed(2)}` : '',
+      `Gross Pay: RM ${payslip.grossPay.toFixed(2)}`,
+      ``,
+      `--- DEDUCTIONS ---`,
+      `EPF (11%): RM ${payslip.deductions.epfEmployee.toFixed(2)}`,
+      `SOCSO: RM ${payslip.deductions.socsoEmployee.toFixed(2)}`,
+      `EIS: RM ${payslip.deductions.eisEmployee.toFixed(2)}`,
+      payslip.deductions.pcb > 0 ? `PCB/Tax: RM ${payslip.deductions.pcb.toFixed(2)}` : '',
+      `Total Deductions: RM ${payslip.totalDeductions.toFixed(2)}`,
+      ``,
+      `NET PAY: RM ${payslip.netPay.toFixed(2)}`,
+      ``,
+      `--- EMPLOYER CONTRIBUTIONS ---`,
+      `EPF Employer: RM ${payslip.employerContributions.epfEmployer.toFixed(2)}`,
+      `SOCSO Employer: RM ${payslip.employerContributions.socsoEmployer.toFixed(2)}`,
+      `EIS Employer: RM ${payslip.employerContributions.eisEmployer.toFixed(2)}`,
+      `Total Employer Cost: RM ${(payslip.grossPay + payslip.employerContributions.epfEmployer + payslip.employerContributions.socsoEmployer + payslip.employerContributions.eisEmployer).toFixed(2)}`,
+    ].filter(Boolean).join('\n');
+
+    QRCode.toDataURL(lines, { width: 200, margin: 1, errorCorrectionLevel: "L" }).then(setQrUrl).catch(() => {
+      // Fallback: compact version if too large
+      const compact = [
+        `${emp?.name} | ${monthNames[month]} ${year}`,
+        `Gross: RM ${payslip.grossPay.toFixed(2)}`,
+        `Net: RM ${payslip.netPay.toFixed(2)}`,
+        `Ded: RM ${payslip.totalDeductions.toFixed(2)}`,
+      ].join('\n');
+      QRCode.toDataURL(compact, { width: 200, margin: 1 }).then(setQrUrl);
     });
   }, [payslip, month, year, companyName, companyRegistration, companyAddress, emp]);
 

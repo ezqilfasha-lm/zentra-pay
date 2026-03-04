@@ -7,6 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Save, ShieldCheck, Users } from "lucide-react";
+import { CreateUserDialog } from "@/components/CreateUserDialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Table,
@@ -191,12 +192,15 @@ export default function UserManagement() {
                 </p>
               </div>
             </div>
-            {dirty && (
-              <Button onClick={savePermissions} disabled={saving} size="sm">
-                {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-                Save Changes
-              </Button>
-            )}
+            <div className="flex items-center gap-2">
+              {dirty && (
+                <Button onClick={savePermissions} disabled={saving} size="sm">
+                  {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+                  Save Changes
+                </Button>
+              )}
+              {isSuperAdmin && <CreateUserDialog onUserCreated={fetchUsers} />}
+            </div>
           </div>
 
           {loading ? (

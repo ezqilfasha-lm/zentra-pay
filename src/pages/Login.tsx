@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Building2 } from "lucide-react";
+import zentraPayLogo from "@/assets/zentrapay-logo.png";
 
 export default function Login() {
   const [loading, setLoading] = useState(false);
@@ -61,10 +61,8 @@ export default function Login() {
     <div className="min-h-screen flex flex-col items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-primary">
-            <Building2 className="h-6 w-6 text-primary-foreground" />
-          </div>
-          <CardTitle className="text-2xl font-bold">Payroll Pal</CardTitle>
+          <img src={zentraPayLogo} alt="ZentraPay" className="mx-auto mb-3 h-14 w-14 rounded-xl object-cover" />
+          <CardTitle className="text-2xl font-bold">ZentraPay</CardTitle>
           <CardDescription>Payroll management made simple</CardDescription>
         </CardHeader>
         <CardContent>

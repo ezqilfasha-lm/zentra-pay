@@ -23,7 +23,7 @@ function getPublicPdfUrl(payslipId: string) {
 }
 
 const Payslips = () => {
-  const { payrollRuns, payslips, companyName, fetchAll, initialized, loading } = usePayrollStore();
+  const { payrollRuns, payslips, fetchAll, initialized, loading } = usePayrollStore();
   const [searchParams] = useSearchParams();
   const [selectedRun, setSelectedRun] = useState("");
   const [selectedPayslip, setSelectedPayslip] = useState<Payslip | null>(null);
@@ -33,13 +33,31 @@ const Payslips = () => {
   const [emailDialogOpen, setEmailDialogOpen] = useState(false);
   const [emailAddress, setEmailAddress] = useState("");
   const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const [companyName, setCompanyName] = useState("");
   const payslipRef = useRef<HTMLDivElement>(null);
 
   const { activeCompanyId } = useAuth();
 
   useEffect(() => {
     fetchAll(activeCompanyId);
+    setSelectedRun("");
+    setSelectedPayslip(null);
   }, [activeCompanyId, fetchAll]);
+
+  // Fetch company name from companies table, tenant-aware
+  useEffect(() => {
+    let cancelled = false;
+    if (!activeCompanyId) { setCompanyName(""); return; }
+    supabase
+      .from("companies")
+      .select("name")
+      .eq("id", activeCompanyId)
+      .single()
+      .then(({ data }) => {
+        if (!cancelled) setCompanyName(data?.name || "");
+      });
+    return () => { cancelled = true; };
+  }, [activeCompanyId]);
 
   useEffect(() => {
     if (initialized && payrollRuns.length > 0 && !selectedRun) {

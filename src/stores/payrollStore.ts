@@ -64,7 +64,7 @@ interface PayrollStore {
   loading: boolean;
   initialized: boolean;
 
-  updateCompany: (data: { name?: string; registrationNumber?: string; address?: string }) => void;
+  updateCompany: (data: { name?: string; registrationNumber?: string; address?: string }) => Promise<void>;
 
   // Async DB operations
   fetchAll: () => Promise<void>;
@@ -90,12 +90,23 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
   loading: false,
   initialized: false,
 
-  updateCompany: (data) => {
-    set((s) => ({
-      companyName: data.name ?? s.companyName,
-      companyRegistration: data.registrationNumber ?? s.companyRegistration,
-      companyAddress: data.address ?? s.companyAddress,
-    }));
+  updateCompany: async (data) => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+
+    const updates: any = {};
+    if (data.name !== undefined) updates.company_name = data.name;
+    if (data.registrationNumber !== undefined) updates.company_registration = data.registrationNumber;
+    if (data.address !== undefined) updates.company_address = data.address;
+
+    const { error } = await supabase.from("profiles").update(updates).eq("id", user.id);
+    if (!error) {
+      set((s) => ({
+        companyName: data.name ?? s.companyName,
+        companyRegistration: data.registrationNumber ?? s.companyRegistration,
+        companyAddress: data.address ?? s.companyAddress,
+      }));
+    }
   },
 
   fetchAll: async () => {
@@ -104,10 +115,11 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
 
     set({ loading: true });
 
-    const [empRes, runRes, psRes] = await Promise.all([
+    const [empRes, runRes, psRes, profileRes] = await Promise.all([
       supabase.from("employees").select("*").order("created_at"),
       supabase.from("payroll_runs").select("*").order("created_at"),
       supabase.from("payslips").select("*").order("created_at"),
+      supabase.from("profiles").select("company_name, company_registration, company_address").eq("id", user.id).single(),
     ]);
 
     const employees = (empRes.data || []).map(dbToEmployee);
@@ -119,7 +131,14 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
       dbToPayslip(row, empMap.get(row.employee_id))
     );
 
-    set({ employees, payrollRuns, payslips, loading: false, initialized: true });
+    const profile = profileRes.data;
+    set({
+      employees, payrollRuns, payslips,
+      companyName: profile?.company_name || "My Company",
+      companyRegistration: profile?.company_registration || "",
+      companyAddress: profile?.company_address || "",
+      loading: false, initialized: true,
+    });
   },
 
   addEmployee: async (emp) => {

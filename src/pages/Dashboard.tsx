@@ -84,7 +84,7 @@ const Dashboard = () => {
         {/* Welcome */}
         <div>
           <h2 className="text-2xl font-bold text-foreground">Welcome back, {profileName} 👋</h2>
-          <p className="text-sm text-muted-foreground mt-1">{companyDisplayName} — Payroll overview for {monthNames[latestRun?.month || 0]} {latestRun?.year || new Date().getFullYear()}</p>
+          <p className="text-sm text-muted-foreground mt-1">Payroll overview for {monthNames[latestRun?.month || 0]} {latestRun?.year || new Date().getFullYear()}</p>
         </div>
 
         {/* Stats Grid */}

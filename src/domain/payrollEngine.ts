@@ -66,12 +66,8 @@ export function calculatePayroll(
     customEarnings: customEarnings.length > 0 ? customEarnings : undefined,
   };
 
-  const baseGross = earnings.basicSalary + earnings.overtime + earnings.bonus + earnings.commissions;
-  // earnings.basicSalary +
-  //   earnings.allowances +
-  //   earnings.overtime +
-  //   earnings.bonus +
-  //   earnings.commissions;
+  const baseGross =
+    earnings.basicSalary + earnings.allowances + earnings.overtime + earnings.bonus + earnings.commissions;
 
   // Statutory base includes only statutory-affecting custom earnings
   const statutoryGross = baseGross + statutoryCustomEarnings;

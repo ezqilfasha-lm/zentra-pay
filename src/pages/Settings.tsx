@@ -453,7 +453,7 @@ const Settings = () => {
           <p className="text-xs text-muted-foreground mb-4">
             {ratesUnlocked
               ? "Rates are unlocked. Edit values and save, or reset to defaults."
-              : "Hold the PCB switch for 5 seconds to unlock editing."}
+              : "Toggle 'Override Statutory Rates' below to manually edit rates."}
           </p>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">

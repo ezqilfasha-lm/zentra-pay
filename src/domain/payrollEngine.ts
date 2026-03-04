@@ -1,4 +1,12 @@
-import type { Employee, StatutoryConfig, SocsoWageBand, PayslipEarnings, PayslipDeductions, PayslipEmployerContributions, CustomPayItem } from "./types";
+import type {
+  Employee,
+  StatutoryConfig,
+  SocsoWageBand,
+  PayslipEarnings,
+  PayslipDeductions,
+  PayslipEmployerContributions,
+  CustomPayItem,
+} from "./types";
 
 interface PayrollInput {
   employee: Employee;
@@ -20,7 +28,7 @@ interface PayrollResult {
 export function calculatePayroll(
   input: PayrollInput,
   config: StatutoryConfig,
-  socsoTable: SocsoWageBand[]
+  socsoTable: SocsoWageBand[],
 ): PayrollResult {
   const customItems = (input.employee.customPayItems || []).filter((i) => i.active);
 
@@ -58,12 +66,12 @@ export function calculatePayroll(
     customEarnings: customEarnings.length > 0 ? customEarnings : undefined,
   };
 
-  const baseGross =
-    earnings.basicSalary +
-    earnings.allowances +
-    earnings.overtime +
-    earnings.bonus +
-    earnings.commissions;
+  const baseGross = earnings.basicSalary + earnings.overtime + earnings.bonus + earnings.commissions;
+  // earnings.basicSalary +
+  //   earnings.allowances +
+  //   earnings.overtime +
+  //   earnings.bonus +
+  //   earnings.commissions;
 
   // Statutory base includes only statutory-affecting custom earnings
   const statutoryGross = baseGross + statutoryCustomEarnings;
@@ -72,8 +80,7 @@ export function calculatePayroll(
 
   // EPF Calculation (on statutory gross)
   const epfEmployee = Math.round(statutoryGross * config.epfEmployeeRate * 100) / 100;
-  const epfEmployerRate =
-    statutoryGross <= 5000 ? config.epfEmployerRate : config.epfEmployerRateAbove5k;
+  const epfEmployerRate = statutoryGross <= 5000 ? config.epfEmployerRate : config.epfEmployerRateAbove5k;
   const epfEmployer = Math.round(statutoryGross * epfEmployerRate * 100) / 100;
 
   // SOCSO Calculation (wage band lookup on statutory gross)
@@ -111,11 +118,7 @@ export function calculatePayroll(
   };
 
   const totalDeductions =
-    deductions.epfEmployee +
-    deductions.socsoEmployee +
-    deductions.eisEmployee +
-    deductions.pcb +
-    totalCustomDeductions;
+    deductions.epfEmployee + deductions.socsoEmployee + deductions.eisEmployee + deductions.pcb + totalCustomDeductions;
 
   const netPay = Math.round((grossPay - totalDeductions) * 100) / 100;
 
@@ -138,7 +141,7 @@ function resolveAmount(item: CustomPayItem, basicSalary: number): number {
 
 function calculateSocso(
   wage: number,
-  table: SocsoWageBand[]
+  table: SocsoWageBand[],
 ): { employeeContribution: number; employerContribution: number } {
   const band = table.find((b) => wage >= b.minWage && wage <= b.maxWage);
   if (!band) {
@@ -169,7 +172,7 @@ function calculatePCB(monthlyGross: number): number {
     { limit: 400000, rate: 0.25 },
     { limit: 600000, rate: 0.26 },
     { limit: 2000000, rate: 0.28 },
-    { limit: Infinity, rate: 0.30 },
+    { limit: Infinity, rate: 0.3 },
   ];
 
   let remaining = annual;

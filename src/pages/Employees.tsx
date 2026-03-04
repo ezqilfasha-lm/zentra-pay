@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/AppLayout";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
-import { Plus, Search, Edit, Trash2, FileText, CirclePlus, X } from "lucide-react";
+import { Plus, Search, Edit, Trash2, FileText, CirclePlus, X, Loader2 } from "lucide-react";
 import type { Employee, EmployeeStatus, CustomPayItem, CustomItemType, CustomItemFrequency } from "@/domain/types";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
@@ -25,7 +25,7 @@ const emptyCustomItem = (): CustomPayItem => ({
 });
 
 const Employees = () => {
-  const { employees, addEmployee, updateEmployee, deleteEmployee, generatePayslipForEmployee } = usePayrollStore();
+  const { employees, addEmployee, updateEmployee, deleteEmployee, generatePayslipForEmployee, fetchAll, initialized, loading } = usePayrollStore();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -35,6 +35,11 @@ const Employees = () => {
   const [payslipMonth, setPayslipMonth] = useState(new Date().getMonth() + 1);
   const [payslipYear, setPayslipYear] = useState(new Date().getFullYear());
   const [customItems, setCustomItems] = useState<CustomPayItem[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!initialized) fetchAll();
+  }, [initialized, fetchAll]);
 
   const filtered = employees.filter(
     (e) =>
@@ -67,12 +72,11 @@ const Employees = () => {
     setDialogOpen(true);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!form.name || !form.icNumber || !form.basicSalary) {
       toast.error("Please fill required fields");
       return;
     }
-    // Validate custom items
     const validItems = customItems.filter((i) => i.name.trim() && i.amount > 0);
 
     const data = {
@@ -83,19 +87,21 @@ const Employees = () => {
       customPayItems: validItems,
     };
 
+    setSaving(true);
     if (editingEmployee) {
-      updateEmployee(editingEmployee.id, data);
+      await updateEmployee(editingEmployee.id, data);
       toast.success("Employee updated");
     } else {
-      addEmployee(data);
+      await addEmployee(data);
       toast.success("Employee added");
     }
+    setSaving(false);
     setDialogOpen(false);
     resetForm();
   };
 
-  const handleDelete = (id: string) => {
-    deleteEmployee(id);
+  const handleDelete = async (id: string) => {
+    await deleteEmployee(id);
     toast.success("Employee removed");
   };
 
@@ -106,9 +112,11 @@ const Employees = () => {
     setPayslipDialogOpen(true);
   };
 
-  const handleGeneratePayslip = () => {
+  const handleGeneratePayslip = async () => {
     if (!payslipTarget) return;
-    const ps = generatePayslipForEmployee(payslipTarget.id, payslipMonth, payslipYear);
+    setSaving(true);
+    const ps = await generatePayslipForEmployee(payslipTarget.id, payslipMonth, payslipYear);
+    setSaving(false);
     if (ps) {
       toast.success(`Payslip generated for ${payslipTarget.name}`);
       setPayslipDialogOpen(false);
@@ -128,8 +136,15 @@ const Employees = () => {
   const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
   const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 
-  const customEarnings = customItems.filter((i) => i.type === "earning");
-  const customDeductions = customItems.filter((i) => i.type === "deduction");
+  if (loading && !initialized) {
+    return (
+      <AppLayout title="Employees">
+        <div className="flex items-center justify-center py-16">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      </AppLayout>
+    );
+  }
 
   return (
     <AppLayout title="Employees">
@@ -195,12 +210,7 @@ const Employees = () => {
                   <div key={item.id} className="border rounded-lg p-3 space-y-3 bg-muted/30">
                     <div className="flex items-start gap-2">
                       <div className="flex-1 grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <Input
-                          placeholder="Item name"
-                          value={item.name}
-                          onChange={(e) => updateCustomItem(item.id, { name: e.target.value })}
-                          className="text-sm"
-                        />
+                        <Input placeholder="Item name" value={item.name} onChange={(e) => updateCustomItem(item.id, { name: e.target.value })} className="text-sm" />
                         <Select value={item.type} onValueChange={(v) => updateCustomItem(item.id, { type: v as CustomItemType })}>
                           <SelectTrigger className="text-sm"><SelectValue /></SelectTrigger>
                           <SelectContent>
@@ -216,13 +226,7 @@ const Employees = () => {
                             <SelectItem value="percentage">% of Basic</SelectItem>
                           </SelectContent>
                         </Select>
-                        <Input
-                          type="number"
-                          placeholder={item.frequency === "percentage" ? "%" : "RM"}
-                          value={item.amount || ""}
-                          onChange={(e) => updateCustomItem(item.id, { amount: parseFloat(e.target.value) || 0 })}
-                          className="text-sm"
-                        />
+                        <Input type="number" placeholder={item.frequency === "percentage" ? "%" : "RM"} value={item.amount || ""} onChange={(e) => updateCustomItem(item.id, { amount: parseFloat(e.target.value) || 0 })} className="text-sm" />
                       </div>
                       <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-destructive" onClick={() => removeCustomItem(item.id)}>
                         <X className="h-3.5 w-3.5" />
@@ -230,19 +234,11 @@ const Employees = () => {
                     </div>
                     <div className="flex items-center gap-4">
                       <div className="flex items-center gap-2">
-                        <Switch
-                          checked={item.affectsStatutory}
-                          onCheckedChange={(v) => updateCustomItem(item.id, { affectsStatutory: v })}
-                          className="scale-75"
-                        />
+                        <Switch checked={item.affectsStatutory} onCheckedChange={(v) => updateCustomItem(item.id, { affectsStatutory: v })} className="scale-75" />
                         <span className="text-xs text-muted-foreground">Affects statutory (EPF/SOCSO/EIS/PCB)</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Switch
-                          checked={item.active}
-                          onCheckedChange={(v) => updateCustomItem(item.id, { active: v })}
-                          className="scale-75"
-                        />
+                        <Switch checked={item.active} onCheckedChange={(v) => updateCustomItem(item.id, { active: v })} className="scale-75" />
                         <span className="text-xs text-muted-foreground">Active</span>
                       </div>
                       {item.frequency === "percentage" && form.basicSalary && (
@@ -257,7 +253,10 @@ const Employees = () => {
 
               <div className="flex justify-end gap-3 mt-6">
                 <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-                <Button onClick={handleSubmit}>{editingEmployee ? "Update" : "Add"} Employee</Button>
+                <Button onClick={handleSubmit} disabled={saving}>
+                  {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                  {editingEmployee ? "Update" : "Add"} Employee
+                </Button>
               </div>
             </DialogContent>
           </Dialog>
@@ -286,7 +285,10 @@ const Employees = () => {
             </div>
             <div className="flex justify-end gap-3 mt-4">
               <Button variant="outline" onClick={() => setPayslipDialogOpen(false)}>Cancel</Button>
-              <Button onClick={handleGeneratePayslip}><FileText className="h-4 w-4 mr-2" />Generate</Button>
+              <Button onClick={handleGeneratePayslip} disabled={saving}>
+                {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                <FileText className="h-4 w-4 mr-2" />Generate
+              </Button>
             </div>
           </DialogContent>
         </Dialog>

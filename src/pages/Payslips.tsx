@@ -1,9 +1,9 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { AppLayout } from "@/components/AppLayout";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Download, Eye, ArrowLeft, Share2, Copy, Check, Mail, Send } from "lucide-react";
+import { Download, Eye, ArrowLeft, Share2, Copy, Check, Mail, Send, Loader2 } from "lucide-react";
 import { PayslipDocument } from "@/components/PayslipDocument";
 import type { Payslip } from "@/domain/types";
 import html2canvas from "html2canvas";
@@ -22,10 +22,9 @@ function getPublicPdfUrl(payslipId: string) {
 }
 
 const Payslips = () => {
-  const { payrollRuns, payslips, companyName } = usePayrollStore();
+  const { payrollRuns, payslips, companyName, fetchAll, initialized, loading } = usePayrollStore();
   const [searchParams] = useSearchParams();
-  const defaultRun = searchParams.get("run") || payrollRuns[payrollRuns.length - 1]?.id || "";
-  const [selectedRun, setSelectedRun] = useState(defaultRun);
+  const [selectedRun, setSelectedRun] = useState("");
   const [selectedPayslip, setSelectedPayslip] = useState<Payslip | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -34,6 +33,17 @@ const Payslips = () => {
   const [emailAddress, setEmailAddress] = useState("");
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const payslipRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!initialized) fetchAll();
+  }, [initialized, fetchAll]);
+
+  useEffect(() => {
+    if (initialized && payrollRuns.length > 0 && !selectedRun) {
+      const defaultRun = searchParams.get("run") || payrollRuns[payrollRuns.length - 1]?.id || "";
+      setSelectedRun(defaultRun);
+    }
+  }, [initialized, payrollRuns, searchParams, selectedRun]);
 
   const runPayslips = payslips.filter((p) => p.payrollRunId === selectedRun);
   const run = payrollRuns.find((r) => r.id === selectedRun);
@@ -126,7 +136,6 @@ const Payslips = () => {
   }, [pdfUploaded, selectedPayslip, generatePdfBlob, uploadPdf]);
 
   const openEmailDialog = useCallback(() => {
-    // Auto-fill email from employee record if available
     setEmailAddress(selectedPayslip?.employee?.email || "");
     setEmailDialogOpen(true);
   }, [selectedPayslip]);
@@ -136,11 +145,8 @@ const Payslips = () => {
     setIsSendingEmail(true);
     toast.loading("Sending payslip email...");
     try {
-      // Ensure PDF is uploaded first
       await ensurePdfUploaded();
-
       const pdfUrl = getPublicPdfUrl(selectedPayslip.id);
-
       const { data, error } = await supabase.functions.invoke("send-payslip-email", {
         body: {
           employeeName: selectedPayslip.employee?.name,
@@ -152,10 +158,8 @@ const Payslips = () => {
           netPay: selectedPayslip.netPay,
         },
       });
-
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-
       toast.dismiss();
       toast.success(`Payslip emailed to ${emailAddress}`);
       setEmailDialogOpen(false);
@@ -167,6 +171,16 @@ const Payslips = () => {
       setIsSendingEmail(false);
     }
   }, [selectedPayslip, emailAddress, companyName, run, ensurePdfUploaded]);
+
+  if (loading && !initialized) {
+    return (
+      <AppLayout title="Payslips">
+        <div className="flex items-center justify-center py-16">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      </AppLayout>
+    );
+  }
 
   if (selectedPayslip) {
     return (

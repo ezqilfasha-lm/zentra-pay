@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/AppLayout";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { Button } from "@/components/ui/button";
@@ -6,35 +6,56 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Plus, Lock, Eye } from "lucide-react";
+import { Plus, Lock, Eye, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 
 const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 const Payroll = () => {
-  const { payrollRuns, payslips, createPayrollRun, finalizePayrollRun } = usePayrollStore();
+  const { payrollRuns, payslips, createPayrollRun, finalizePayrollRun, fetchAll, initialized, loading } = usePayrollStore();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [month, setMonth] = useState("3");
   const [year, setYear] = useState("2026");
+  const [saving, setSaving] = useState(false);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!initialized) fetchAll();
+  }, [initialized, fetchAll]);
 
   const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
     const m = parseInt(month);
     const y = parseInt(year);
     const exists = payrollRuns.find((r) => r.month === m && r.year === y);
     if (exists) { toast.error("Payroll run already exists for this period"); return; }
-    createPayrollRun(m, y);
-    toast.success(`Payroll run created for ${monthNames[m]} ${y}`);
-    setDialogOpen(false);
+    setSaving(true);
+    const id = await createPayrollRun(m, y);
+    setSaving(false);
+    if (id) {
+      toast.success(`Payroll run created for ${monthNames[m]} ${y}`);
+      setDialogOpen(false);
+    } else {
+      toast.error("Failed to create payroll run");
+    }
   };
 
-  const handleFinalize = (id: string) => {
-    finalizePayrollRun(id);
+  const handleFinalize = async (id: string) => {
+    await finalizePayrollRun(id);
     toast.success("Payroll run finalized. Payslips are now locked.");
   };
+
+  if (loading && !initialized) {
+    return (
+      <AppLayout title="Payroll Runs">
+        <div className="flex items-center justify-center py-16">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      </AppLayout>
+    );
+  }
 
   return (
     <AppLayout title="Payroll Runs">
@@ -73,7 +94,10 @@ const Payroll = () => {
               </div>
               <div className="flex justify-end gap-3 mt-6">
                 <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-                <Button onClick={handleCreate}>Create Run</Button>
+                <Button onClick={handleCreate} disabled={saving}>
+                  {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                  Create Run
+                </Button>
               </div>
             </DialogContent>
           </Dialog>

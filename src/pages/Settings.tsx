@@ -53,7 +53,10 @@ const Settings = () => {
   // Statutory rates editing state
   const [ratesUnlocked, setRatesUnlocked] = useState(false);
   const [ratesSaving, setRatesSaving] = useState(false);
+  const [holdProgress, setHoldProgress] = useState(0);
+  const [isHolding, setIsHolding] = useState(false);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const holdIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [editRates, setEditRates] = useState({
     epfEmployeeRate: (statutoryConfig.epfEmployeeRate * 100).toString(),
     epfEmployerRate: (statutoryConfig.epfEmployerRate * 100).toString(),
@@ -189,7 +192,18 @@ const Settings = () => {
   };
 
   const handlePcbPressStart = () => {
+    setIsHolding(true);
+    setHoldProgress(0);
+    const startTime = Date.now();
+    holdIntervalRef.current = setInterval(() => {
+      const elapsed = Date.now() - startTime;
+      const progress = Math.min((elapsed / 5000) * 100, 100);
+      setHoldProgress(progress);
+    }, 50);
     longPressTimerRef.current = setTimeout(() => {
+      if (holdIntervalRef.current) clearInterval(holdIntervalRef.current);
+      setHoldProgress(0);
+      setIsHolding(false);
       setRatesUnlocked((prev) => {
         const next = !prev;
         toast.info(next ? "Statutory rates unlocked for editing" : "Statutory rates locked");
@@ -199,9 +213,15 @@ const Settings = () => {
   };
 
   const handlePcbPressEnd = () => {
+    setIsHolding(false);
+    setHoldProgress(0);
     if (longPressTimerRef.current) {
       clearTimeout(longPressTimerRef.current);
       longPressTimerRef.current = null;
+    }
+    if (holdIntervalRef.current) {
+      clearInterval(holdIntervalRef.current);
+      holdIntervalRef.current = null;
     }
   };
 
@@ -526,6 +546,7 @@ const Settings = () => {
               onMouseLeave={ratesUnlocked ? undefined : handlePcbPressEnd}
               onTouchStart={ratesUnlocked ? undefined : handlePcbPressStart}
               onTouchEnd={ratesUnlocked ? undefined : handlePcbPressEnd}
+              className="relative"
             >
               <Switch
                 checked={ratesUnlocked ? editRates.pcbEnabled : statutoryConfig.pcbEnabled}
@@ -534,6 +555,20 @@ const Settings = () => {
               />
             </div>
           </div>
+          {isHolding && (
+            <div className="mt-3 space-y-1">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Unlocking...</span>
+                <span>{Math.round(holdProgress)}%</span>
+              </div>
+              <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-primary transition-all duration-75"
+                  style={{ width: `${holdProgress}%` }}
+                />
+              </div>
+            </div>
+          )}
           {ratesUnlocked && (
             <div className="flex items-center gap-3 mt-4">
               <Button onClick={saveStatutoryRates} size="sm" disabled={ratesSaving}>

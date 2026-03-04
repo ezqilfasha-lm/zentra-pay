@@ -13,8 +13,12 @@ import { AlertTriangle, Save, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 const Settings = () => {
-  const { statutoryConfig, companyName, companyRegistration, companyAddress, updateCompany, resetEmployees } = usePayrollStore();
+  const { statutoryConfig, companyName, companyRegistration, companyAddress, updateCompany, resetEmployees, fetchAll, initialized } = usePayrollStore();
   const { user } = useAuth();
+
+  useEffect(() => {
+    if (!initialized) fetchAll();
+  }, [initialized, fetchAll]);
 
   const [company, setCompany] = useState({ name: companyName, registrationNumber: companyRegistration, address: companyAddress });
   const [profileName, setProfileName] = useState("");
@@ -23,6 +27,10 @@ const Settings = () => {
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
 
+  // Sync local state when store loads from DB
+  useEffect(() => {
+    setCompany({ name: companyName, registrationNumber: companyRegistration, address: companyAddress });
+  }, [companyName, companyRegistration, companyAddress]);
   useEffect(() => {
     if (user) {
       supabase

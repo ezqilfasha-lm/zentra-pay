@@ -1,5 +1,6 @@
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
+import { PayrollAIChat } from "@/components/PayrollAIChat";
 import { Bell } from "lucide-react";
 
 interface AppLayoutProps {
@@ -29,6 +30,7 @@ export function AppLayout({ children, title }: AppLayoutProps) {
             {children}
           </main>
         </div>
+        <PayrollAIChat />
       </div>
     </SidebarProvider>
   );

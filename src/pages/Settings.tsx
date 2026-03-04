@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { AppLayout } from "@/components/AppLayout";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { useAuth } from "@/contexts/AuthContext";
@@ -8,7 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertTriangle, Save, Trash2, Loader2, Download, Database, RefreshCw, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -38,6 +39,8 @@ const Settings = () => {
   const [profileSaving, setProfileSaving] = useState(false);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [resetPin, setResetPin] = useState("");
+  const [pinError, setPinError] = useState("");
 
   // Backup state
   const [backups, setBackups] = useState<Backup[]>([]);
@@ -251,6 +254,8 @@ const Settings = () => {
     await resetEmployees();
     setResetting(false);
     setResetDialogOpen(false);
+    setResetPin("");
+    setPinError("");
     toast.success("All employee data has been cleared");
   };
 
@@ -547,18 +552,39 @@ const Settings = () => {
         <div className="bg-card border border-destructive/30 rounded-xl p-6">
           <h3 className="font-semibold text-destructive mb-2">Data Management</h3>
           <p className="text-xs text-muted-foreground mb-4">Clear all employee records, payroll runs, and payslips to start fresh.</p>
-          <Dialog open={resetDialogOpen} onOpenChange={setResetDialogOpen}>
+          <Dialog open={resetDialogOpen} onOpenChange={(open) => { setResetDialogOpen(open); if (!open) setResetPin(""); setPinError(""); }}>
             <DialogTrigger asChild>
               <Button variant="destructive" size="sm"><Trash2 className="h-4 w-4 mr-2" />Reset All Data</Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-destructive" />Confirm Data Reset</DialogTitle>
+                <DialogDescription>This will permanently delete all employees, payroll runs, and payslips. This action cannot be undone.</DialogDescription>
               </DialogHeader>
-              <p className="text-sm text-muted-foreground">This will permanently delete all employees, payroll runs, and payslips. This action cannot be undone.</p>
+              <div className="space-y-4">
+                <p className="text-sm text-muted-foreground">Enter the 4-digit security PIN to proceed:</p>
+                <div className="flex justify-center">
+                  <InputOTP maxLength={4} value={resetPin} onChange={(val) => { setResetPin(val); setPinError(""); }}>
+                    <InputOTPGroup>
+                      <InputOTPSlot index={0} />
+                      <InputOTPSlot index={1} />
+                      <InputOTPSlot index={2} />
+                      <InputOTPSlot index={3} />
+                    </InputOTPGroup>
+                  </InputOTP>
+                </div>
+                {pinError && <p className="text-sm text-destructive text-center">{pinError}</p>}
+              </div>
               <div className="flex justify-end gap-3 mt-4">
-                <Button variant="outline" onClick={() => setResetDialogOpen(false)}>Cancel</Button>
-                <Button variant="destructive" onClick={handleReset} disabled={resetting}>
+                <Button variant="outline" onClick={() => { setResetDialogOpen(false); setResetPin(""); setPinError(""); }}>Cancel</Button>
+                <Button variant="destructive" onClick={() => {
+                  if (resetPin !== "4473") {
+                    setPinError("Incorrect PIN. Please try again.");
+                    setResetPin("");
+                    return;
+                  }
+                  handleReset();
+                }} disabled={resetting || resetPin.length !== 4}>
                   {resetting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                   Yes, Reset Everything
                 </Button>

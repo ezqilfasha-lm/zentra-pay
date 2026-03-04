@@ -27,11 +27,11 @@ interface Backup {
 
 const Settings = () => {
   const { statutoryConfig, companyName, companyRegistration, companyAddress, updateCompany, resetEmployees, fetchAll, initialized, updateStatutoryConfig } = usePayrollStore();
-  const { user } = useAuth();
+  const { user, activeCompanyId } = useAuth();
 
   useEffect(() => {
-    if (!initialized) fetchAll();
-  }, [initialized, fetchAll]);
+    fetchAll(activeCompanyId);
+  }, [activeCompanyId, fetchAll]);
 
   const [company, setCompany] = useState({ name: companyName, registrationNumber: companyRegistration, address: companyAddress });
   const [profileName, setProfileName] = useState("");
@@ -251,7 +251,7 @@ const Settings = () => {
 
   const handleReset = async () => {
     setResetting(true);
-    await resetEmployees();
+    await resetEmployees(activeCompanyId || "");
     setResetting(false);
     setResetDialogOpen(false);
     setResetPin("");

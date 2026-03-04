@@ -47,10 +47,35 @@ export type Database = {
         }
         Relationships: []
       }
+      companies: {
+        Row: {
+          address: string
+          created_at: string
+          id: string
+          name: string
+          registration_number: string
+        }
+        Insert: {
+          address?: string
+          created_at?: string
+          id?: string
+          name: string
+          registration_number?: string
+        }
+        Update: {
+          address?: string
+          created_at?: string
+          id?: string
+          name?: string
+          registration_number?: string
+        }
+        Relationships: []
+      }
       employees: {
         Row: {
           allowances: number
           basic_salary: number
+          company_id: string | null
           created_at: string
           custom_pay_items: Json | null
           date_joined: string | null
@@ -70,6 +95,7 @@ export type Database = {
         Insert: {
           allowances?: number
           basic_salary?: number
+          company_id?: string | null
           created_at?: string
           custom_pay_items?: Json | null
           date_joined?: string | null
@@ -89,6 +115,7 @@ export type Database = {
         Update: {
           allowances?: number
           basic_salary?: number
+          company_id?: string | null
           created_at?: string
           custom_pay_items?: Json | null
           date_joined?: string | null
@@ -105,7 +132,15 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "employees_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       module_permissions: {
         Row: {
@@ -133,6 +168,7 @@ export type Database = {
       }
       payroll_runs: {
         Row: {
+          company_id: string | null
           created_at: string
           id: string
           month: number
@@ -141,6 +177,7 @@ export type Database = {
           year: number
         }
         Insert: {
+          company_id?: string | null
           created_at?: string
           id?: string
           month: number
@@ -149,6 +186,7 @@ export type Database = {
           year: number
         }
         Update: {
+          company_id?: string | null
           created_at?: string
           id?: string
           month?: number
@@ -156,10 +194,19 @@ export type Database = {
           user_id?: string
           year?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "payroll_runs_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       payslips: {
         Row: {
+          company_id: string | null
           created_at: string
           deductions: Json
           earnings: Json
@@ -173,6 +220,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          company_id?: string | null
           created_at?: string
           deductions?: Json
           earnings?: Json
@@ -186,6 +234,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          company_id?: string | null
           created_at?: string
           deductions?: Json
           earnings?: Json
@@ -199,6 +248,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "payslips_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "payslips_employee_id_fkey"
             columns: ["employee_id"]
@@ -252,7 +308,15 @@ export type Database = {
           name?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "profiles_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {
@@ -277,6 +341,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_user_company_id: { Args: { _user_id: string }; Returns: string }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -286,7 +351,7 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin" | "moderator" | "user"
+      app_role: "admin" | "moderator" | "user" | "super_admin"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -414,7 +479,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "moderator", "user"],
+      app_role: ["admin", "moderator", "user", "super_admin"],
     },
   },
 } as const

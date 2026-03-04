@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { Button } from "@/components/ui/button";
@@ -34,9 +35,11 @@ const Payslips = () => {
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const payslipRef = useRef<HTMLDivElement>(null);
 
+  const { activeCompanyId } = useAuth();
+
   useEffect(() => {
-    if (!initialized) fetchAll();
-  }, [initialized, fetchAll]);
+    fetchAll(activeCompanyId);
+  }, [activeCompanyId, fetchAll]);
 
   useEffect(() => {
     if (initialized && payrollRuns.length > 0 && !selectedRun) {

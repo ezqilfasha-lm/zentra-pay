@@ -28,8 +28,8 @@ export function ProtectedRoute({ children, allowedRoles, requiredModule }: Prote
     return <Navigate to="/login" replace />;
   }
 
-  // Role-based check
-  if (allowedRoles && role && !allowedRoles.includes(role)) {
+  // Role-based check (super_admin bypasses all)
+  if (allowedRoles && role && role !== "super_admin" && !allowedRoles.includes(role)) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-background">
         <div className="text-center space-y-4">
@@ -45,8 +45,8 @@ export function ProtectedRoute({ children, allowedRoles, requiredModule }: Prote
     );
   }
 
-  // Module-based check (admins bypass)
-  if (requiredModule && role !== "admin" && !modulePermissions[requiredModule]) {
+  // Module-based check (admins and super_admins bypass)
+  if (requiredModule && role !== "admin" && role !== "super_admin" && !modulePermissions[requiredModule]) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-background">
         <div className="text-center space-y-4">

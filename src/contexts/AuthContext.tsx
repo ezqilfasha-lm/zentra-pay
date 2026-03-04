@@ -6,6 +6,13 @@ const MODULES = ["employees", "payroll", "payslips", "settings"] as const;
 type Module = (typeof MODULES)[number];
 type ModulePermissions = Record<Module, boolean>;
 
+interface Company {
+  id: string;
+  name: string;
+  registration_number: string;
+  address: string;
+}
+
 interface AuthContextType {
   user: User | null;
   session: Session | null;
@@ -14,6 +21,12 @@ interface AuthContextType {
   modulePermissions: ModulePermissions;
   signOut: () => Promise<void>;
   refreshPermissions: () => Promise<void>;
+  isSuperAdmin: boolean;
+  companyId: string | null;
+  activeCompanyId: string | null;
+  setActiveCompanyId: (id: string | null) => void;
+  companies: Company[];
+  refreshCompanies: () => Promise<void>;
 }
 
 const defaultPermissions: ModulePermissions = {
@@ -31,6 +44,12 @@ const AuthContext = createContext<AuthContextType>({
   modulePermissions: defaultPermissions,
   signOut: async () => {},
   refreshPermissions: async () => {},
+  isSuperAdmin: false,
+  companyId: null,
+  activeCompanyId: null,
+  setActiveCompanyId: () => {},
+  companies: [],
+  refreshCompanies: async () => {},
 });
 
 export const useAuth = () => useContext(AuthContext);
@@ -44,8 +63,8 @@ async function fetchRoleAndPermissions(userId: string) {
 
   const role = roleData?.role ?? "user";
 
-  // Admins always get full access
-  if (role === "admin") {
+  // Super admins and admins always get full access
+  if (role === "super_admin" || role === "admin") {
     return { role, permissions: { ...defaultPermissions } };
   }
 
@@ -70,11 +89,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<string | null>(null);
   const [modulePermissions, setModulePermissions] = useState<ModulePermissions>(defaultPermissions);
   const [loading, setLoading] = useState(true);
+  const [companyId, setCompanyId] = useState<string | null>(null);
+  const [activeCompanyId, setActiveCompanyId] = useState<string | null>(null);
+  const [companies, setCompanies] = useState<Company[]>([]);
+
+  const isSuperAdmin = role === "super_admin";
+
+  const loadCompanies = async () => {
+    const { data } = await supabase.from("companies").select("*").order("name");
+    setCompanies((data as Company[]) || []);
+  };
 
   const loadUserData = async (userId: string) => {
-    const { role, permissions } = await fetchRoleAndPermissions(userId);
+    const [{ role, permissions }, profileRes] = await Promise.all([
+      fetchRoleAndPermissions(userId),
+      supabase.from("profiles").select("company_id").eq("id", userId).single(),
+    ]);
+
     setRole(role);
     setModulePermissions(permissions);
+
+    const userCompanyId = (profileRes.data as any)?.company_id || null;
+    setCompanyId(userCompanyId);
+
+    if (role === "super_admin") {
+      await loadCompanies();
+      // Super admin: use stored preference or first company
+      const stored = localStorage.getItem("zentrapay_active_company");
+      setActiveCompanyId(stored || userCompanyId);
+    } else {
+      setActiveCompanyId(userCompanyId);
+    }
+
     setLoading(false);
   };
 
@@ -84,6 +130,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setRole(role);
       setModulePermissions(permissions);
     }
+  };
+
+  const refreshCompanies = async () => {
+    await loadCompanies();
+  };
+
+  const handleSetActiveCompany = (id: string | null) => {
+    setActiveCompanyId(id);
+    if (id) localStorage.setItem("zentrapay_active_company", id);
+    else localStorage.removeItem("zentrapay_active_company");
   };
 
   useEffect(() => {
@@ -97,6 +153,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } else {
           setRole(null);
           setModulePermissions(defaultPermissions);
+          setCompanyId(null);
+          setActiveCompanyId(null);
+          setCompanies([]);
           setLoading(false);
         }
       }
@@ -121,10 +180,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
     setRole(null);
     setModulePermissions(defaultPermissions);
+    setCompanyId(null);
+    setActiveCompanyId(null);
+    setCompanies([]);
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, role, loading, modulePermissions, signOut, refreshPermissions }}>
+    <AuthContext.Provider value={{
+      user, session, role, loading, modulePermissions, signOut, refreshPermissions,
+      isSuperAdmin, companyId, activeCompanyId, setActiveCompanyId: handleSetActiveCompany,
+      companies, refreshCompanies,
+    }}>
       {children}
     </AuthContext.Provider>
   );

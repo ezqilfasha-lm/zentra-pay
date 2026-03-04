@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/AppLayout";
+import { useAuth } from "@/contexts/AuthContext";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +15,7 @@ const monthNames = ["", "January", "February", "March", "April", "May", "June", 
 
 const Payroll = () => {
   const { payrollRuns, payslips, createPayrollRun, finalizePayrollRun, fetchAll, initialized, loading } = usePayrollStore();
+  const { activeCompanyId } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [month, setMonth] = useState("3");
   const [year, setYear] = useState("2026");
@@ -21,8 +23,8 @@ const Payroll = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (!initialized) fetchAll();
-  }, [initialized, fetchAll]);
+    fetchAll(activeCompanyId);
+  }, [activeCompanyId, fetchAll]);
 
   const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
 
@@ -32,7 +34,7 @@ const Payroll = () => {
     const exists = payrollRuns.find((r) => r.month === m && r.year === y);
     if (exists) { toast.error("Payroll run already exists for this period"); return; }
     setSaving(true);
-    const id = await createPayrollRun(m, y);
+    const id = await createPayrollRun(m, y, activeCompanyId!);
     setSaving(false);
     if (id) {
       toast.success(`Payroll run created for ${monthNames[m]} ${y}`);

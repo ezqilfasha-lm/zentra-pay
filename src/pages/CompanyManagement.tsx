@@ -8,8 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Building2, Plus, Edit, Loader2, Save, Users } from "lucide-react";
+import { Building2, Plus, Edit, Loader2, Save, Users, Trash2 } from "lucide-react";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -96,6 +97,21 @@ export default function CompanyManagement() {
     setDialogOpen(false);
     await fetchData();
     await refreshCompanies();
+  };
+
+  const handleDelete = async (company: Company) => {
+    const usersInCompany = users.filter(u => u.company_id === company.id);
+    if (usersInCompany.length > 0) {
+      toast.error("Cannot delete company with assigned users. Reassign them first.");
+      return;
+    }
+    const { error } = await supabase.from("companies").delete().eq("id", company.id);
+    if (error) toast.error(error.message);
+    else {
+      toast.success("Company deleted");
+      await fetchData();
+      await refreshCompanies();
+    }
   };
 
   const openAssign = (userId: string) => {
@@ -200,9 +216,32 @@ export default function CompanyManagement() {
                         <TableCell className="text-muted-foreground text-sm">{c.registration_number || "—"}</TableCell>
                         <TableCell><Badge variant="secondary">{userCount} user{userCount !== 1 ? "s" : ""}</Badge></TableCell>
                         <TableCell className="text-center">
-                          <Button variant="ghost" size="sm" onClick={() => openEdit(c)}>
-                            <Edit className="h-3.5 w-3.5" />
-                          </Button>
+                          <div className="flex items-center justify-center gap-1">
+                            <Button variant="ghost" size="sm" onClick={() => openEdit(c)}>
+                              <Edit className="h-3.5 w-3.5" />
+                            </Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Delete Company</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    Are you sure you want to delete <strong>{c.name}</strong>? This action cannot be undone.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => handleDelete(c)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                                    Delete
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </div>
                         </TableCell>
                       </TableRow>
                     );

@@ -1,4 +1,5 @@
-import { LayoutDashboard, Users, Calculator, FileText, Settings, Building2, LogOut } from "lucide-react";
+import { LayoutDashboard, Users, Calculator, FileText, Settings, LogOut } from "lucide-react";
+import zentraPayLogo from "@/assets/zentrapay-logo.png";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
 import { usePayrollStore } from "@/stores/payrollStore";
@@ -37,13 +38,11 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarHeader className="px-4 py-5">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sidebar-primary">
-            <Building2 className="h-5 w-5 text-sidebar-primary-foreground" />
-          </div>
+          <img src={zentraPayLogo} alt="ZentraPay" className="h-9 w-9 rounded-lg object-cover" />
           {!collapsed && (
             <div className="flex flex-col">
               <span className="text-sm font-bold text-sidebar-foreground tracking-tight">{companyName}</span>
-              <span className="text-[10px] text-sidebar-foreground/50 uppercase tracking-widest">Payroll Pay</span>
+              <span className="text-[10px] text-sidebar-foreground/50 uppercase tracking-widest">ZentraPay</span>
             </div>
           )}
         </div>

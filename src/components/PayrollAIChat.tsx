@@ -148,7 +148,7 @@ export function PayrollAIChat() {
           <div className="flex items-center gap-3 border-b bg-primary px-4 py-3">
             <Bot className="h-5 w-5 text-primary-foreground" />
             <div>
-              <p className="text-sm font-semibold text-primary-foreground">PayrollPay AI</p>
+              <p className="text-sm font-semibold text-primary-foreground">ZentraPay AI</p>
               <p className="text-[10px] text-primary-foreground/70">Malaysian payroll assistant</p>
             </div>
           </div>

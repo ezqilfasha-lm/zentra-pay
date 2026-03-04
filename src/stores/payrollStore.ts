@@ -99,7 +99,7 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     if (data.registrationNumber !== undefined) updates.company_registration = data.registrationNumber;
     if (data.address !== undefined) updates.company_address = data.address;
 
-    const { error } = await supabase.from("profiles").update(updates).eq("id", user.id);
+    const { error } = await supabase.from("profiles").update(updates as any).eq("id", user.id);
     if (!error) {
       set((s) => ({
         companyName: data.name ?? s.companyName,
@@ -119,7 +119,7 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
       supabase.from("employees").select("*").order("created_at"),
       supabase.from("payroll_runs").select("*").order("created_at"),
       supabase.from("payslips").select("*").order("created_at"),
-      supabase.from("profiles").select("company_name, company_registration, company_address").eq("id", user.id).single(),
+      supabase.from("profiles").select("*").eq("id", user.id).single(),
     ]);
 
     const employees = (empRes.data || []).map(dbToEmployee);
@@ -131,7 +131,7 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
       dbToPayslip(row, empMap.get(row.employee_id))
     );
 
-    const profile = profileRes.data;
+    const profile = profileRes.data as any;
     set({
       employees, payrollRuns, payslips,
       companyName: profile?.company_name || "My Company",

@@ -21,6 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AlertTriangle, Save, Trash2, Loader2, Download, Database, RefreshCw, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface Backup {
   id: string;
@@ -32,29 +33,29 @@ interface Backup {
   created_at: string;
 }
 
+interface CompanyForm {
+  name: string;
+  registrationNumber: string;
+  address: string;
+}
+
 const Settings = () => {
   const {
     statutoryConfig,
-    companyName,
-    companyRegistration,
-    companyAddress,
-    updateCompany,
     resetEmployees,
     fetchAll,
     initialized,
     updateStatutoryConfig,
   } = usePayrollStore();
-  const { user, activeCompanyId } = useAuth();
+  const { user, activeCompanyId, isSuperAdmin } = useAuth();
 
   useEffect(() => {
     fetchAll(activeCompanyId);
   }, [activeCompanyId, fetchAll]);
 
-  const [company, setCompany] = useState({
-    name: companyName,
-    registrationNumber: companyRegistration,
-    address: companyAddress,
-  });
+  // --- Tenant-aware company state ---
+  const [company, setCompany] = useState<CompanyForm>({ name: "", registrationNumber: "", address: "" });
+  const [companyLoading, setCompanyLoading] = useState(true);
   const [profileName, setProfileName] = useState("");
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileSaving, setProfileSaving] = useState(false);
@@ -86,9 +87,38 @@ const Settings = () => {
     pcbEnabled: statutoryConfig.pcbEnabled,
   });
 
+  // Fetch company data from companies table based on activeCompanyId
   useEffect(() => {
-    setCompany({ name: companyName, registrationNumber: companyRegistration, address: companyAddress });
-  }, [companyName, companyRegistration, companyAddress]);
+    let cancelled = false;
+    setCompanyLoading(true);
+
+    if (!activeCompanyId) {
+      setCompany({ name: "", registrationNumber: "", address: "" });
+      setCompanyLoading(false);
+      return;
+    }
+
+    supabase
+      .from("companies")
+      .select("name, registration_number, address")
+      .eq("id", activeCompanyId)
+      .single()
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (data && !error) {
+          setCompany({
+            name: data.name || "",
+            registrationNumber: data.registration_number || "",
+            address: data.address || "",
+          });
+        } else {
+          setCompany({ name: "", registrationNumber: "", address: "" });
+        }
+        setCompanyLoading(false);
+      });
+
+    return () => { cancelled = true; };
+  }, [activeCompanyId]);
 
   useEffect(() => {
     setEditRates({
@@ -202,7 +232,7 @@ const Settings = () => {
       setRestoreDialogOpen(false);
       setRestoreFile(null);
       setRestorePreview(null);
-      fetchAll();
+      fetchAll(activeCompanyId);
     } catch (err: any) {
       toast.error(err.message || "Failed to restore backup");
     }
@@ -247,10 +277,22 @@ const Settings = () => {
   const [companySaving, setCompanySaving] = useState(false);
 
   const saveCompany = async () => {
+    if (!activeCompanyId) return;
     setCompanySaving(true);
-    await updateCompany(company);
+    const { error } = await supabase
+      .from("companies")
+      .update({
+        name: company.name,
+        registration_number: company.registrationNumber,
+        address: company.address,
+      })
+      .eq("id", activeCompanyId);
     setCompanySaving(false);
-    toast.success("Company info updated");
+    if (error) {
+      toast.error("Failed to update company info");
+    } else {
+      toast.success("Company info updated");
+    }
   };
 
   const saveProfile = async () => {
@@ -281,6 +323,15 @@ const Settings = () => {
         {/* Company Information */}
         <div className="bg-card border rounded-xl p-6">
           <h3 className="font-semibold text-foreground mb-4">Company Information</h3>
+          {companyLoading ? (
+            <div className="space-y-4">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : !activeCompanyId ? (
+            <p className="text-sm text-muted-foreground">No company selected.</p>
+          ) : (
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>Company Name</Label>
@@ -302,6 +353,7 @@ const Settings = () => {
               Save Company Info
             </Button>
           </div>
+          )}
         </div>
 
         {/* Admin Profile */}

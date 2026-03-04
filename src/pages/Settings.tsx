@@ -40,13 +40,7 @@ interface CompanyForm {
 }
 
 const Settings = () => {
-  const {
-    statutoryConfig,
-    resetEmployees,
-    fetchAll,
-    initialized,
-    updateStatutoryConfig,
-  } = usePayrollStore();
+  const { statutoryConfig, resetEmployees, fetchAll, initialized, updateStatutoryConfig } = usePayrollStore();
   const { user, activeCompanyId, isSuperAdmin } = useAuth();
 
   useEffect(() => {
@@ -54,8 +48,8 @@ const Settings = () => {
   }, [activeCompanyId, fetchAll]);
 
   // --- Tenant-aware company state ---
-  const [company, setCompany] = useState<CompanyForm>({ name: "", registrationNumber: "", address: "" });
-  const [companyLoading, setCompanyLoading] = useState(true);
+  // const [company, setCompany] = useState<CompanyForm>({ name: "", registrationNumber: "", address: "" });
+  // const [companyLoading, setCompanyLoading] = useState(true);
   const [profileName, setProfileName] = useState("");
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileSaving, setProfileSaving] = useState(false);
@@ -87,7 +81,7 @@ const Settings = () => {
     pcbEnabled: statutoryConfig.pcbEnabled,
   });
 
-  // Fetch company data from companies table based on activeCompanyId
+  // Fetch company data from the companies table based on activeCompanyId
   useEffect(() => {
     let cancelled = false;
     setCompanyLoading(true);
@@ -117,7 +111,9 @@ const Settings = () => {
         setCompanyLoading(false);
       });
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [activeCompanyId]);
 
   useEffect(() => {
@@ -332,27 +328,27 @@ const Settings = () => {
           ) : !activeCompanyId ? (
             <p className="text-sm text-muted-foreground">No company selected.</p>
           ) : (
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Company Name</Label>
-              <Input value={company.name} onChange={(e) => setCompany({ ...company, name: e.target.value })} />
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Company Name</Label>
+                <Input value={company.name} onChange={(e) => setCompany({ ...company, name: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>Registration Number</Label>
+                <Input
+                  value={company.registrationNumber}
+                  onChange={(e) => setCompany({ ...company, registrationNumber: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Address</Label>
+                <Input value={company.address} onChange={(e) => setCompany({ ...company, address: e.target.value })} />
+              </div>
+              <Button onClick={saveCompany} size="sm" disabled={companySaving}>
+                {companySaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+                Save Company Info
+              </Button>
             </div>
-            <div className="space-y-2">
-              <Label>Registration Number</Label>
-              <Input
-                value={company.registrationNumber}
-                onChange={(e) => setCompany({ ...company, registrationNumber: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Address</Label>
-              <Input value={company.address} onChange={(e) => setCompany({ ...company, address: e.target.value })} />
-            </div>
-            <Button onClick={saveCompany} size="sm" disabled={companySaving}>
-              {companySaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-              Save Company Info
-            </Button>
-          </div>
           )}
         </div>
 

@@ -40,13 +40,7 @@ interface CompanyForm {
 }
 
 const Settings = () => {
-  const {
-    statutoryConfig,
-    resetEmployees,
-    fetchAll,
-    initialized,
-    updateStatutoryConfig,
-  } = usePayrollStore();
+  const { statutoryConfig, resetEmployees, fetchAll, initialized, updateStatutoryConfig } = usePayrollStore();
   const { user, activeCompanyId, isSuperAdmin } = useAuth();
 
   useEffect(() => {
@@ -117,7 +111,9 @@ const Settings = () => {
         setCompanyLoading(false);
       });
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [activeCompanyId]);
 
   useEffect(() => {
@@ -319,6 +315,7 @@ const Settings = () => {
 
   return (
     <AppLayout title="Settings">
+      <div className="max-w-2xl space-y-8 animate-fade-in">
         {/* Admin Profile */}
         <div className="bg-card border rounded-xl p-6">
           <h3 className="font-semibold text-foreground mb-4">Your Profile</h3>

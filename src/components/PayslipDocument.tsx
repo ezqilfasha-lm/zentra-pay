@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import type { Payslip } from "@/domain/types";
-import { usePayrollStore } from "@/stores/payrollStore";
 import QRCode from "qrcode";
 
 interface PayslipDocumentProps {
@@ -8,13 +7,15 @@ interface PayslipDocumentProps {
   month: number;
   year: number;
   shareUrl?: string;
+  companyName?: string;
+  companyRegistration?: string;
+  companyAddress?: string;
 }
 
 const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-export function PayslipDocument({ payslip, month, year, shareUrl }: PayslipDocumentProps) {
+export function PayslipDocument({ payslip, month, year, shareUrl, companyName = "", companyRegistration = "", companyAddress = "" }: PayslipDocumentProps) {
   const [qrUrl, setQrUrl] = useState("");
-  const { companyName, companyRegistration, companyAddress } = usePayrollStore();
   const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
   const emp = payslip.employee;
 
@@ -58,7 +59,7 @@ export function PayslipDocument({ payslip, month, year, shareUrl }: PayslipDocum
       ].join('\n');
       QRCode.toDataURL(compact, { width: 200, margin: 1 }).then(setQrUrl);
     });
-  }, [payslip, month, year, companyName, companyRegistration, companyAddress, emp, shareUrl]);
+  }, [payslip, month, year, companyName, companyRegistration, emp, shareUrl]);
 
   return (
     <div style={{ width: 794, padding: 40, backgroundColor: "#ffffff", fontFamily: "Inter, system-ui, sans-serif", color: "#1a1a2e" }}>

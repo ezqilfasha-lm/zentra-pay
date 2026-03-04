@@ -34,6 +34,8 @@ const Payslips = () => {
   const [emailAddress, setEmailAddress] = useState("");
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [companyName, setCompanyName] = useState("");
+  const [companyRegistration, setCompanyRegistration] = useState("");
+  const [companyAddress, setCompanyAddress] = useState("");
   const payslipRef = useRef<HTMLDivElement>(null);
 
   const { activeCompanyId } = useAuth();
@@ -44,21 +46,24 @@ const Payslips = () => {
     setSelectedPayslip(null);
   }, [activeCompanyId, fetchAll]);
 
-  // Fetch company name from companies table, tenant-aware
+  // Fetch company details from companies table, tenant-aware
   useEffect(() => {
     let cancelled = false;
-    if (!activeCompanyId) { setCompanyName(""); return; }
+    if (!activeCompanyId) { setCompanyName(""); setCompanyRegistration(""); setCompanyAddress(""); return; }
     supabase
       .from("companies")
-      .select("name")
+      .select("name, registration_number, address")
       .eq("id", activeCompanyId)
       .single()
       .then(({ data }) => {
-        if (!cancelled) setCompanyName(data?.name || "");
+        if (!cancelled) {
+          setCompanyName(data?.name || "");
+          setCompanyRegistration(data?.registration_number || "");
+          setCompanyAddress(data?.address || "");
+        }
       });
     return () => { cancelled = true; };
   }, [activeCompanyId]);
-
   useEffect(() => {
     if (initialized && payrollRuns.length > 0 && !selectedRun) {
       const defaultRun = searchParams.get("run") || payrollRuns[payrollRuns.length - 1]?.id || "";
@@ -237,7 +242,7 @@ const Payslips = () => {
           )}
           <div className="flex justify-center">
             <div ref={payslipRef}>
-              <PayslipDocument payslip={selectedPayslip} month={run?.month || 0} year={run?.year || 0} shareUrl={shareUrl} />
+              <PayslipDocument payslip={selectedPayslip} month={run?.month || 0} year={run?.year || 0} shareUrl={shareUrl} companyName={companyName} companyRegistration={companyRegistration} companyAddress={companyAddress} />
             </div>
           </div>
         </div>

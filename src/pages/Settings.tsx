@@ -37,8 +37,12 @@ const Settings = () => {
     }
   }, [user]);
 
-  const saveCompany = () => {
-    updateCompany(company);
+  const [companySaving, setCompanySaving] = useState(false);
+
+  const saveCompany = async () => {
+    setCompanySaving(true);
+    await updateCompany(company);
+    setCompanySaving(false);
     toast.success("Company info updated");
   };
 
@@ -84,7 +88,10 @@ const Settings = () => {
               <Label>Address</Label>
               <Input value={company.address} onChange={(e) => setCompany({ ...company, address: e.target.value })} />
             </div>
-            <Button onClick={saveCompany} size="sm"><Save className="h-4 w-4 mr-2" />Save Company Info</Button>
+            <Button onClick={saveCompany} size="sm" disabled={companySaving}>
+              {companySaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+              Save Company Info
+            </Button>
           </div>
         </div>
 

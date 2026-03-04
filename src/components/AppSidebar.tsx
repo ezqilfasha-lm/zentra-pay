@@ -33,7 +33,8 @@ export function AppSidebar() {
   const location = useLocation();
   const currentPath = location.pathname;
   const { companyName } = usePayrollStore();
-  const { user, role, modulePermissions, signOut, isSuperAdmin, activeCompanyId, setActiveCompanyId, companies } = useAuth();
+  const { user, role, modulePermissions, signOut, isSuperAdmin, activeCompanyId, setActiveCompanyId, companies } =
+    useAuth();
   const { fetchAll } = usePayrollStore();
 
   const isAdminOrSuper = role === "admin" || role === "super_admin";
@@ -57,8 +58,7 @@ export function AppSidebar() {
           <img src={zentraPayLogo} alt="ZentraPay" className="h-9 w-9 rounded-lg object-cover" />
           {!collapsed && (
             <div className="flex flex-col">
-              <span className="text-sm font-bold text-sidebar-foreground tracking-tight">{companyName}</span>
-              <span className="text-[10px] text-sidebar-foreground/50 uppercase tracking-widest">ZentraPay</span>
+              <span className="text-sm font-bold text-sidebar-foreground tracking-tight">ZentraPay</span>
             </div>
           )}
         </div>
@@ -71,7 +71,9 @@ export function AppSidebar() {
               </SelectTrigger>
               <SelectContent>
                 {companies.map((c) => (
-                  <SelectItem key={c.id} value={c.id} className="text-xs">{c.name}</SelectItem>
+                  <SelectItem key={c.id} value={c.id} className="text-xs">
+                    {c.name}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -153,7 +155,9 @@ export function AppSidebar() {
             <div className="rounded-lg bg-sidebar-accent/50 px-3 py-2.5">
               <p className="text-[10px] text-sidebar-foreground/40 uppercase tracking-wider">Logged in as</p>
               <p className="text-xs font-medium text-sidebar-foreground mt-0.5 truncate">{user?.email}</p>
-              <p className="text-[10px] text-sidebar-foreground/50 capitalize">{role === "super_admin" ? "Super Admin" : role}</p>
+              <p className="text-[10px] text-sidebar-foreground/50 capitalize">
+                {role === "super_admin" ? "Super Admin" : role}
+              </p>
             </div>
             <button
               onClick={signOut}

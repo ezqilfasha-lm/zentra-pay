@@ -319,7 +319,7 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     const emp = employees.find((e) => e.id === employeeId);
     if (!emp) return null;
 
-    let run = payrollRuns.find((r) => r.month === month && r.year === year);
+    let run = payrollRuns.find((r) => r.month === month && r.year === year && r.companyId === companyId);
     if (!run) {
       const { data: runData, error } = await supabase
         .from("payroll_runs")

@@ -1,60 +1,88 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import zentraPayLogo from "@/assets/zentrapay-logo.png";
+import { Building2 } from "lucide-react";
+
+interface Company {
+  id: string;
+  name: string;
+}
 
 export default function Login() {
   const [loading, setLoading] = useState(false);
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string>("");
+  const [loadingCompanies, setLoadingCompanies] = useState(true);
   const navigate = useNavigate();
   const { toast } = useToast();
 
+  useEffect(() => {
+    supabase.from("companies").select("id, name").order("name").then(({ data }) => {
+      setCompanies(data || []);
+      setLoadingCompanies(false);
+    });
+  }, []);
+
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
+    if (!selectedCompanyId) {
+      toast({ title: "Select a company", description: "Please select a company before signing in.", variant: "destructive" });
+      return;
+    }
+
     setLoading(true);
     const formData = new FormData(e.currentTarget);
     const email = formData.get("email") as string;
     const password = formData.get("password") as string;
 
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    setLoading(false);
-
+    const { data: authData, error } = await supabase.auth.signInWithPassword({ email, password });
+    
     if (error) {
+      setLoading(false);
       toast({ title: "Login failed", description: error.message, variant: "destructive" });
-    } else {
-      navigate("/");
+      return;
     }
-  };
 
-  const handleSignup = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setLoading(true);
-    const formData = new FormData(e.currentTarget);
-    const name = formData.get("name") as string;
-    const email = formData.get("email") as string;
-    const password = formData.get("password") as string;
+    // Verify user belongs to the selected company (super_admins bypass)
+    const userId = authData.user.id;
+    const [{ data: roleData }, { data: profileData }] = await Promise.all([
+      supabase.from("user_roles").select("role").eq("user_id", userId).single(),
+      supabase.from("profiles").select("company_id").eq("id", userId).single(),
+    ]);
 
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { name },
-        emailRedirectTo: window.location.origin,
-      },
-    });
+    const userRole = roleData?.role;
+    const userCompanyId = (profileData as any)?.company_id;
+
+    if (userRole === "super_admin") {
+      // Super admin can log into any company — store the selected one
+      localStorage.setItem("zentrapay_active_company", selectedCompanyId);
+      setLoading(false);
+      navigate("/");
+      return;
+    }
+
+    if (userCompanyId !== selectedCompanyId) {
+      await supabase.auth.signOut();
+      setLoading(false);
+      toast({
+        title: "Access denied",
+        description: "Your account is not associated with the selected company.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    localStorage.setItem("zentrapay_active_company", selectedCompanyId);
     setLoading(false);
-
-    if (error) {
-      toast({ title: "Signup failed", description: error.message, variant: "destructive" });
-    } else {
-      toast({ title: "Account created", description: "Check your email to confirm, or log in if auto-confirmed." });
-      navigate("/");
-    }
+    navigate("/");
   };
 
   return (
@@ -67,6 +95,20 @@ export default function Login() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleLogin} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="company">Company</Label>
+              <Select value={selectedCompanyId} onValueChange={setSelectedCompanyId}>
+                <SelectTrigger id="company" className="w-full">
+                  <Building2 className="h-4 w-4 mr-2 text-muted-foreground" />
+                  <SelectValue placeholder={loadingCompanies ? "Loading companies..." : "Select your company"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {companies.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="space-y-2">
               <Label htmlFor="login-email">Email</Label>
               <Input id="login-email" name="email" type="email" required placeholder="you@company.com" />

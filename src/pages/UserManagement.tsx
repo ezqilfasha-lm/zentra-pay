@@ -7,6 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Save, ShieldCheck, Users } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -26,16 +27,19 @@ const MODULE_LABELS: Record<Module, string> = {
   settings: "Settings",
 };
 
+const ROLE_OPTIONS = ["admin", "moderator", "user"] as const;
+
 interface UserWithPermissions {
   id: string;
   email: string;
   name: string;
   role: string;
+  companyId: string | null;
   permissions: Record<Module, boolean>;
 }
 
 export default function UserManagement() {
-  const { user } = useAuth();
+  const { user, isSuperAdmin, activeCompanyId, companies } = useAuth();
   const [users, setUsers] = useState<UserWithPermissions[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -43,30 +47,27 @@ export default function UserManagement() {
 
   useEffect(() => {
     fetchUsers();
-  }, []);
+  }, [activeCompanyId]);
 
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      // Get all profiles
-      const { data: profiles, error: profilesError } = await supabase
-        .from("profiles")
-        .select("id, name, email");
-
+      // Get profiles — scoped by company for non-super-admins
+      let profileQuery = supabase.from("profiles").select("id, name, email, company_id");
+      if (!isSuperAdmin && activeCompanyId) {
+        profileQuery = profileQuery.eq("company_id", activeCompanyId);
+      }
+      const { data: profiles, error: profilesError } = await profileQuery;
       if (profilesError) throw profilesError;
 
-      // Get all roles
       const { data: roles, error: rolesError } = await supabase
         .from("user_roles")
         .select("user_id, role");
-
       if (rolesError) throw rolesError;
 
-      // Get all module permissions
       const { data: permissions, error: permError } = await supabase
         .from("module_permissions")
         .select("user_id, module, has_access");
-
       if (permError) throw permError;
 
       const roleMap = new Map(roles?.map((r) => [r.user_id, r.role]) ?? []);
@@ -83,12 +84,20 @@ export default function UserManagement() {
       });
 
       const userList: UserWithPermissions[] = (profiles ?? [])
-        .filter((p) => p.id !== user?.id) // Don't show current admin
+        .filter((p) => p.id !== user?.id)
+        .filter((p) => {
+          // Super admin viewing: show users of the active company (or all if none selected)
+          if (isSuperAdmin && activeCompanyId) {
+            return (p as any).company_id === activeCompanyId;
+          }
+          return true;
+        })
         .map((p) => ({
           id: p.id,
           email: p.email,
           name: p.name,
           role: roleMap.get(p.id) ?? "user",
+          companyId: (p as any).company_id,
           permissions: permMap.get(p.id) ?? {
             employees: true,
             payroll: true,
@@ -109,15 +118,23 @@ export default function UserManagement() {
     setUsers((prev) =>
       prev.map((u) =>
         u.id === userId
-          ? {
-              ...u,
-              permissions: {
-                ...u.permissions,
-                [module]: !u.permissions[module],
-              },
-            }
+          ? { ...u, permissions: { ...u.permissions, [module]: !u.permissions[module] } }
           : u
       )
+    );
+    setDirty(true);
+  };
+
+  const changeRole = (userId: string, newRole: string) => {
+    setUsers((prev) =>
+      prev.map((u) => (u.id === userId ? { ...u, role: newRole } : u))
+    );
+    setDirty(true);
+  };
+
+  const changeCompany = (userId: string, companyId: string) => {
+    setUsers((prev) =>
+      prev.map((u) => (u.id === userId ? { ...u, companyId } : u))
     );
     setDirty(true);
   };
@@ -126,24 +143,35 @@ export default function UserManagement() {
     setSaving(true);
     try {
       for (const u of users) {
+        // Save role
+        await supabase
+          .from("user_roles")
+          .update({ role: u.role as any })
+          .eq("user_id", u.id);
+
+        // Save company assignment
+        if (isSuperAdmin && u.companyId) {
+          await supabase
+            .from("profiles")
+            .update({ company_id: u.companyId } as any)
+            .eq("id", u.id);
+        }
+
+        // Save module permissions
         for (const mod of MODULES) {
           const { error } = await supabase
             .from("module_permissions")
             .upsert(
-              {
-                user_id: u.id,
-                module: mod,
-                has_access: u.permissions[mod],
-              },
+              { user_id: u.id, module: mod, has_access: u.permissions[mod] },
               { onConflict: "user_id,module" }
             );
           if (error) throw error;
         }
       }
-      toast.success("Module permissions saved successfully");
+      toast.success("User settings saved successfully");
       setDirty(false);
     } catch (err: any) {
-      toast.error("Failed to save permissions: " + err.message);
+      toast.error("Failed to save: " + err.message);
     } finally {
       setSaving(false);
     }
@@ -157,19 +185,15 @@ export default function UserManagement() {
             <div className="flex items-center gap-3">
               <ShieldCheck className="h-5 w-5 text-primary" />
               <div>
-                <h3 className="font-semibold text-foreground">Module Access Control</h3>
+                <h3 className="font-semibold text-foreground">User Access Control</h3>
                 <p className="text-xs text-muted-foreground">
-                  Control which modules each user can access. Admins always have full access.
+                  Manage roles, company assignments, and module access for each user.
                 </p>
               </div>
             </div>
             {dirty && (
               <Button onClick={savePermissions} disabled={saving} size="sm">
-                {saving ? (
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                ) : (
-                  <Save className="h-4 w-4 mr-2" />
-                )}
+                {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
                 Save Changes
               </Button>
             )}
@@ -182,8 +206,7 @@ export default function UserManagement() {
           ) : users.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <Users className="h-10 w-10 text-muted-foreground/50 mb-3" />
-              <p className="text-sm text-muted-foreground">No other users found.</p>
-              <p className="text-xs text-muted-foreground/70">Add users from the backend to manage their access.</p>
+              <p className="text-sm text-muted-foreground">No other users found in this company.</p>
             </div>
           ) : (
             <div className="rounded-lg border overflow-hidden">
@@ -192,6 +215,7 @@ export default function UserManagement() {
                   <TableRow className="bg-muted/50">
                     <TableHead className="font-semibold">User</TableHead>
                     <TableHead className="font-semibold">Role</TableHead>
+                    {isSuperAdmin && <TableHead className="font-semibold">Company</TableHead>}
                     {MODULES.map((mod) => (
                       <TableHead key={mod} className="text-center font-semibold">
                         {MODULE_LABELS[mod]}
@@ -209,13 +233,31 @@ export default function UserManagement() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant={u.role === "admin" ? "default" : u.role === "moderator" ? "secondary" : "outline"}
-                          className="capitalize text-xs"
-                        >
-                          {u.role}
-                        </Badge>
+                        <Select value={u.role} onValueChange={(val) => changeRole(u.id, val)}>
+                          <SelectTrigger className="h-8 w-28 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {ROLE_OPTIONS.map((r) => (
+                              <SelectItem key={r} value={r} className="text-xs capitalize">{r}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </TableCell>
+                      {isSuperAdmin && (
+                        <TableCell>
+                          <Select value={u.companyId || ""} onValueChange={(val) => changeCompany(u.id, val)}>
+                            <SelectTrigger className="h-8 w-36 text-xs">
+                              <SelectValue placeholder="Unassigned" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {companies.map((c) => (
+                                <SelectItem key={c.id} value={c.id} className="text-xs">{c.name}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </TableCell>
+                      )}
                       {MODULES.map((mod) => (
                         <TableCell key={mod} className="text-center">
                           {u.role === "admin" ? (

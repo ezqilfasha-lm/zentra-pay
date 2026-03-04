@@ -63,7 +63,6 @@ async function fetchRoleAndPermissions(userId: string) {
 
   const role = roleData?.role ?? "user";
 
-  // Super admins and admins always get full access
   if (role === "super_admin" || role === "admin") {
     return { role, permissions: { ...defaultPermissions } };
   }
@@ -112,12 +111,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const userCompanyId = (profileRes.data as any)?.company_id || null;
     setCompanyId(userCompanyId);
 
+    // Use localStorage company (set during login) as the active company
+    const storedCompany = localStorage.getItem("zentrapay_active_company");
+
     if (role === "super_admin") {
       await loadCompanies();
-      // Super admin: use stored preference or first company
-      const stored = localStorage.getItem("zentrapay_active_company");
-      setActiveCompanyId(stored || userCompanyId);
+      setActiveCompanyId(storedCompany || userCompanyId);
     } else {
+      // Regular users always use their own company
       setActiveCompanyId(userCompanyId);
     }
 
@@ -175,6 +176,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = async () => {
+    localStorage.removeItem("zentrapay_active_company");
     await supabase.auth.signOut();
     setUser(null);
     setSession(null);

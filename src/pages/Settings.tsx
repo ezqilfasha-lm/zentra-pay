@@ -53,10 +53,6 @@ const Settings = () => {
   // Statutory rates editing state
   const [ratesUnlocked, setRatesUnlocked] = useState(false);
   const [ratesSaving, setRatesSaving] = useState(false);
-  const [holdProgress, setHoldProgress] = useState(0);
-  const [isHolding, setIsHolding] = useState(false);
-  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const holdIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [editRates, setEditRates] = useState({
     epfEmployeeRate: (statutoryConfig.epfEmployeeRate * 100).toString(),
     epfEmployerRate: (statutoryConfig.epfEmployerRate * 100).toString(),
@@ -191,38 +187,12 @@ const Settings = () => {
     setRestoring(false);
   };
 
-  const handlePcbPressStart = () => {
-    setIsHolding(true);
-    setHoldProgress(0);
-    const startTime = Date.now();
-    holdIntervalRef.current = setInterval(() => {
-      const elapsed = Date.now() - startTime;
-      const progress = Math.min((elapsed / 5000) * 100, 100);
-      setHoldProgress(progress);
-    }, 50);
-    longPressTimerRef.current = setTimeout(() => {
-      if (holdIntervalRef.current) clearInterval(holdIntervalRef.current);
-      setHoldProgress(0);
-      setIsHolding(false);
-      setRatesUnlocked((prev) => {
-        const next = !prev;
-        toast.info(next ? "Statutory rates unlocked for editing" : "Statutory rates locked");
-        return next;
-      });
-    }, 5000);
-  };
-
-  const handlePcbPressEnd = () => {
-    setIsHolding(false);
-    setHoldProgress(0);
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
-    if (holdIntervalRef.current) {
-      clearInterval(holdIntervalRef.current);
-      holdIntervalRef.current = null;
-    }
+  const toggleRatesUnlocked = () => {
+    setRatesUnlocked((prev) => {
+      const next = !prev;
+      toast.info(next ? "Statutory rates unlocked for editing" : "Statutory rates locked");
+      return next;
+    });
   };
 
   const saveStatutoryRates = async () => {
@@ -535,39 +505,30 @@ const Settings = () => {
           <Separator className="my-4" />
           <div className="flex items-center justify-between">
             <div>
-              <Label>PCB (Monthly Tax Deduction)</Label>
+              <Label>Override Statutory Rates</Label>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {ratesUnlocked ? "Toggle to enable/disable" : "Hold for 5 seconds to unlock all rates"}
+                {ratesUnlocked ? "Editing enabled — set custom rates below" : "Toggle to manually edit all statutory rates"}
               </p>
             </div>
-            <div
-              onMouseDown={ratesUnlocked ? undefined : handlePcbPressStart}
-              onMouseUp={ratesUnlocked ? undefined : handlePcbPressEnd}
-              onMouseLeave={ratesUnlocked ? undefined : handlePcbPressEnd}
-              onTouchStart={ratesUnlocked ? undefined : handlePcbPressStart}
-              onTouchEnd={ratesUnlocked ? undefined : handlePcbPressEnd}
-              className="relative"
-            >
-              <Switch
-                checked={ratesUnlocked ? editRates.pcbEnabled : statutoryConfig.pcbEnabled}
-                disabled={!ratesUnlocked}
-                onCheckedChange={(checked) => ratesUnlocked && setEditRates({ ...editRates, pcbEnabled: checked })}
-              />
-            </div>
+            <Switch
+              checked={ratesUnlocked}
+              onCheckedChange={toggleRatesUnlocked}
+            />
           </div>
-          {isHolding && (
-            <div className="mt-3 space-y-1">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>Unlocking...</span>
-                <span>{Math.round(holdProgress)}%</span>
-              </div>
-              <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-primary transition-all duration-75"
-                  style={{ width: `${holdProgress}%` }}
+          {ratesUnlocked && (
+            <>
+              <Separator className="my-4" />
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label>PCB (Monthly Tax Deduction)</Label>
+                  <p className="text-xs text-muted-foreground mt-0.5">Enable or disable PCB calculation</p>
+                </div>
+                <Switch
+                  checked={editRates.pcbEnabled}
+                  onCheckedChange={(checked) => setEditRates({ ...editRates, pcbEnabled: checked })}
                 />
               </div>
-            </div>
+            </>
           )}
           {ratesUnlocked && (
             <div className="flex items-center gap-3 mt-4">

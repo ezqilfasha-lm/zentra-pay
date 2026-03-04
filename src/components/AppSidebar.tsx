@@ -37,7 +37,7 @@ export function AppSidebar() {
     useAuth();
   const { fetchAll } = usePayrollStore();
 
-  const isAdminOrSuper = role === "admin" || role === "super_admin";
+  const isAdminOrSuper = role === "super_admin";
 
   const mainItems = allItems.filter((item) => {
     if (!item.module) return true;
@@ -113,7 +113,7 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        {isAdminOrSuper && (
+        {isSuperAdmin && (
           <SidebarGroup>
             <SidebarGroupLabel className="text-sidebar-foreground/40 text-[10px] uppercase tracking-[0.15em]">
               {!collapsed && "Admin"}

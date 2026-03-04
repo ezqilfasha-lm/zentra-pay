@@ -14,6 +14,150 @@ export type Database = {
   }
   public: {
     Tables: {
+      employees: {
+        Row: {
+          allowances: number
+          basic_salary: number
+          created_at: string
+          custom_pay_items: Json | null
+          date_joined: string | null
+          eis_number: string
+          email: string | null
+          epf_number: string
+          ic_number: string
+          id: string
+          name: string
+          position: string
+          socso_number: string
+          status: string
+          tax_number: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          allowances?: number
+          basic_salary?: number
+          created_at?: string
+          custom_pay_items?: Json | null
+          date_joined?: string | null
+          eis_number?: string
+          email?: string | null
+          epf_number?: string
+          ic_number: string
+          id?: string
+          name: string
+          position?: string
+          socso_number?: string
+          status?: string
+          tax_number?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          allowances?: number
+          basic_salary?: number
+          created_at?: string
+          custom_pay_items?: Json | null
+          date_joined?: string | null
+          eis_number?: string
+          email?: string | null
+          epf_number?: string
+          ic_number?: string
+          id?: string
+          name?: string
+          position?: string
+          socso_number?: string
+          status?: string
+          tax_number?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      payroll_runs: {
+        Row: {
+          created_at: string
+          id: string
+          month: number
+          status: string
+          user_id: string
+          year: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          month: number
+          status?: string
+          user_id: string
+          year: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          month?: number
+          status?: string
+          user_id?: string
+          year?: number
+        }
+        Relationships: []
+      }
+      payslips: {
+        Row: {
+          created_at: string
+          deductions: Json
+          earnings: Json
+          employee_id: string
+          employer_contributions: Json
+          gross_pay: number
+          id: string
+          net_pay: number
+          payroll_run_id: string
+          total_deductions: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          deductions?: Json
+          earnings?: Json
+          employee_id: string
+          employer_contributions?: Json
+          gross_pay?: number
+          id?: string
+          net_pay?: number
+          payroll_run_id: string
+          total_deductions?: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          deductions?: Json
+          earnings?: Json
+          employee_id?: string
+          employer_contributions?: Json
+          gross_pay?: number
+          id?: string
+          net_pay?: number
+          payroll_run_id?: string
+          total_deductions?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payslips_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payslips_payroll_run_id_fkey"
+            columns: ["payroll_run_id"]
+            isOneToOne: false
+            referencedRelation: "payroll_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           company_id: string | null

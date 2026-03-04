@@ -13,7 +13,7 @@ import { AlertTriangle, Save, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 const Settings = () => {
-  const { statutoryConfig, companyName, companyRegistration, companyAddress, adminUser, updateCompany, updateAdminUser, resetEmployees } = usePayrollStore();
+  const { statutoryConfig, companyName, companyRegistration, companyAddress, updateCompany, resetEmployees } = usePayrollStore();
   const { user } = useAuth();
 
   const [company, setCompany] = useState({ name: companyName, registrationNumber: companyRegistration, address: companyAddress });
@@ -21,6 +21,7 @@ const Settings = () => {
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileSaving, setProfileSaving] = useState(false);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -56,8 +57,10 @@ const Settings = () => {
     }
   };
 
-  const handleReset = () => {
-    resetEmployees();
+  const handleReset = async () => {
+    setResetting(true);
+    await resetEmployees();
+    setResetting(false);
     setResetDialogOpen(false);
     toast.success("All employee data has been cleared");
   };
@@ -160,7 +163,10 @@ const Settings = () => {
               <p className="text-sm text-muted-foreground">This will permanently delete all employees, payroll runs, and payslips. This action cannot be undone.</p>
               <div className="flex justify-end gap-3 mt-4">
                 <Button variant="outline" onClick={() => setResetDialogOpen(false)}>Cancel</Button>
-                <Button variant="destructive" onClick={handleReset}>Yes, Reset Everything</Button>
+                <Button variant="destructive" onClick={handleReset} disabled={resetting}>
+                  {resetting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                  Yes, Reset Everything
+                </Button>
               </div>
             </DialogContent>
           </Dialog>

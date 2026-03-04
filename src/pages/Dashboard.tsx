@@ -4,13 +4,17 @@ import { usePayrollStore } from "@/stores/payrollStore";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Users, DollarSign, Building2, Calculator, TrendingUp, Clock } from "lucide-react";
+import { Users, DollarSign, Building2, TrendingUp, Clock, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 const Dashboard = () => {
-  const { employees, payrollRuns, payslips, companyName } = usePayrollStore();
+  const { employees, payrollRuns, payslips, companyName, fetchAll, initialized, loading } = usePayrollStore();
   const { user } = useAuth();
   const [profileName, setProfileName] = useState<string>("");
+
+  useEffect(() => {
+    if (!initialized) fetchAll();
+  }, [initialized, fetchAll]);
 
   useEffect(() => {
     if (user) {
@@ -24,6 +28,7 @@ const Dashboard = () => {
         });
     }
   }, [user]);
+
   const activeEmployees = employees.filter((e) => e.status === "ACTIVE");
   const latestRun = payrollRuns[payrollRuns.length - 1];
   const latestPayslips = payslips.filter((p) => p.payrollRunId === latestRun?.id);
@@ -39,47 +44,35 @@ const Dashboard = () => {
   const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
   const monthNames = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+  if (loading && !initialized) {
+    return (
+      <AppLayout title="Dashboard">
+        <div className="flex items-center justify-center py-16">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      </AppLayout>
+    );
+  }
+
   return (
     <AppLayout title="Dashboard">
       <div className="space-y-8 animate-fade-in">
         {/* Welcome */}
         <div>
           <h2 className="text-2xl font-bold text-foreground">Welcome back, {profileName} 👋</h2>
-          <p className="text-sm text-muted-foreground mt-1">{companyName} — Payroll overview for {monthNames[latestRun?.month || 3]} {latestRun?.year || 2026}</p>
+          <p className="text-sm text-muted-foreground mt-1">{companyName} — Payroll overview for {monthNames[latestRun?.month || 0]} {latestRun?.year || new Date().getFullYear()}</p>
         </div>
 
         {/* Stats Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard
-            title="Active Employees"
-            value={activeEmployees.length.toString()}
-            subtitle={`${employees.length} total registered`}
-            icon={Users}
-          />
-          <StatCard
-            title="Total Gross Pay"
-            value={fmt(totalGross)}
-            subtitle="This month"
-            icon={DollarSign}
-            trend={{ value: "2.3% vs last month", positive: true }}
-          />
-          <StatCard
-            title="Net Payable"
-            value={fmt(totalNet)}
-            subtitle="After deductions"
-            icon={TrendingUp}
-          />
-          <StatCard
-            title="Employer Cost"
-            value={fmt(totalEmployerCost)}
-            subtitle="EPF + SOCSO + EIS"
-            icon={Building2}
-          />
+          <StatCard title="Active Employees" value={activeEmployees.length.toString()} subtitle={`${employees.length} total registered`} icon={Users} />
+          <StatCard title="Total Gross Pay" value={fmt(totalGross)} subtitle="This month" icon={DollarSign} trend={{ value: "2.3% vs last month", positive: true }} />
+          <StatCard title="Net Payable" value={fmt(totalNet)} subtitle="After deductions" icon={TrendingUp} />
+          <StatCard title="Employer Cost" value={fmt(totalEmployerCost)} subtitle="EPF + SOCSO + EIS" icon={Building2} />
         </div>
 
         {/* Payroll Run Summary & Recent */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Payroll Summary */}
           <div className="lg:col-span-2 bg-card border rounded-xl p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-semibold text-foreground">Payroll Summary</h3>
@@ -108,20 +101,24 @@ const Dashboard = () => {
                       <td className="py-3 px-4 text-right font-mono font-semibold text-foreground">{fmt(ps.netPay)}</td>
                     </tr>
                   ))}
+                  {latestPayslips.length === 0 && (
+                    <tr><td colSpan={5} className="py-8 text-center text-muted-foreground">No payroll data yet. Add employees and run payroll to see results here.</td></tr>
+                  )}
                 </tbody>
-                <tfoot>
-                  <tr className="bg-muted/50">
-                    <td colSpan={2} className="py-3 px-4 font-semibold text-foreground rounded-l-lg">Total</td>
-                    <td className="py-3 px-4 text-right font-mono font-semibold text-foreground">{fmt(totalGross)}</td>
-                    <td className="py-3 px-4 text-right font-mono font-semibold text-destructive">{fmt(totalDeductions)}</td>
-                    <td className="py-3 px-4 text-right font-mono font-bold text-foreground rounded-r-lg">{fmt(totalNet)}</td>
-                  </tr>
-                </tfoot>
+                {latestPayslips.length > 0 && (
+                  <tfoot>
+                    <tr className="bg-muted/50">
+                      <td colSpan={2} className="py-3 px-4 font-semibold text-foreground rounded-l-lg">Total</td>
+                      <td className="py-3 px-4 text-right font-mono font-semibold text-foreground">{fmt(totalGross)}</td>
+                      <td className="py-3 px-4 text-right font-mono font-semibold text-destructive">{fmt(totalDeductions)}</td>
+                      <td className="py-3 px-4 text-right font-mono font-bold text-foreground rounded-r-lg">{fmt(totalNet)}</td>
+                    </tr>
+                  </tfoot>
+                )}
               </table>
             </div>
           </div>
 
-          {/* Quick Stats */}
           <div className="space-y-4">
             <div className="bg-card border rounded-xl p-6">
               <h3 className="font-semibold text-foreground mb-3">Statutory Summary</h3>
@@ -146,6 +143,9 @@ const Dashboard = () => {
                 <h3 className="font-semibold text-foreground">Payroll Runs</h3>
               </div>
               <div className="space-y-2">
+                {payrollRuns.length === 0 && (
+                  <p className="text-xs text-muted-foreground">No payroll runs yet</p>
+                )}
                 {payrollRuns.slice(-3).reverse().map((r) => (
                   <div key={r.id} className="flex justify-between items-center py-1.5">
                     <span className="text-xs text-muted-foreground">{monthNames[r.month]} {r.year}</span>

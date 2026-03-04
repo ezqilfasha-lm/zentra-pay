@@ -1,11 +1,29 @@
 import { AppLayout } from "@/components/AppLayout";
 import { StatCard } from "@/components/StatCard";
 import { usePayrollStore } from "@/stores/payrollStore";
+import { useAuth } from "@/contexts/AuthContext";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { Users, DollarSign, Building2, Calculator, TrendingUp, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 const Dashboard = () => {
   const { employees, payrollRuns, payslips, companyName } = usePayrollStore();
+  const { user } = useAuth();
+  const [profileName, setProfileName] = useState<string>("");
+
+  useEffect(() => {
+    if (user) {
+      supabase
+        .from("profiles")
+        .select("name")
+        .eq("id", user.id)
+        .single()
+        .then(({ data }) => {
+          setProfileName(data?.name || user.email?.split("@")[0] || "User");
+        });
+    }
+  }, [user]);
   const activeEmployees = employees.filter((e) => e.status === "ACTIVE");
   const latestRun = payrollRuns[payrollRuns.length - 1];
   const latestPayslips = payslips.filter((p) => p.payrollRunId === latestRun?.id);
@@ -26,7 +44,7 @@ const Dashboard = () => {
       <div className="space-y-8 animate-fade-in">
         {/* Welcome */}
         <div>
-          <h2 className="text-2xl font-bold text-foreground">Welcome back, Ahmad 👋</h2>
+          <h2 className="text-2xl font-bold text-foreground">Welcome back, {profileName} 👋</h2>
           <p className="text-sm text-muted-foreground mt-1">{companyName} — Payroll overview for {monthNames[latestRun?.month || 3]} {latestRun?.year || 2026}</p>
         </div>
 

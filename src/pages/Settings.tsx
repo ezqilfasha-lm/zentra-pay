@@ -8,7 +8,14 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertTriangle, Save, Trash2, Loader2, Download, Database, RefreshCw, Upload } from "lucide-react";
@@ -26,14 +33,26 @@ interface Backup {
 }
 
 const Settings = () => {
-  const { statutoryConfig, companyName, companyRegistration, companyAddress, updateCompany, resetEmployees, fetchAll, initialized, updateStatutoryConfig } = usePayrollStore();
+  const {
+    statutoryConfig,
+    companyName,
+    companyRegistration,
+    companyAddress,
+    updateCompany,
+    resetEmployees,
+    fetchAll,
+    initialized,
+    updateStatutoryConfig,
+  } = usePayrollStore();
   const { user, activeCompanyId } = useAuth();
 
   useEffect(() => {
     fetchAll(activeCompanyId);
   }, [activeCompanyId, fetchAll]);
 
-  const [company, setCompany] = useState({ name: companyName, registrationNumber: companyRegistration, address: companyAddress });
+  const { activeCompanyId } = useAuth();
+
+  const [company, setCompany] = useState({ name: "", registrationNumber: "", address: "" });
   const [profileName, setProfileName] = useState("");
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileSaving, setProfileSaving] = useState(false);
@@ -124,9 +143,7 @@ const Settings = () => {
   };
 
   const downloadBackup = async (backup: Backup) => {
-    const { data, error } = await supabase.storage
-      .from("backups")
-      .download(backup.storage_path);
+    const { data, error } = await supabase.storage.from("backups").download(backup.storage_path);
     if (error) {
       toast.error("Failed to download backup");
       return;
@@ -178,7 +195,7 @@ const Settings = () => {
       });
       if (error) throw error;
       toast.success(
-        `Restored ${data.restored.employees} employees, ${data.restored.payroll_runs} payroll runs, ${data.restored.payslips} payslips`
+        `Restored ${data.restored.employees} employees, ${data.restored.payroll_runs} payroll runs, ${data.restored.payslips} payslips`,
       );
       setRestoreDialogOpen(false);
       setRestoreFile(null);
@@ -237,10 +254,7 @@ const Settings = () => {
   const saveProfile = async () => {
     if (!user) return;
     setProfileSaving(true);
-    const { error } = await supabase
-      .from("profiles")
-      .update({ name: profileName })
-      .eq("id", user.id);
+    const { error } = await supabase.from("profiles").update({ name: profileName }).eq("id", user.id);
     setProfileSaving(false);
     if (error) {
       toast.error("Failed to update profile");
@@ -272,7 +286,10 @@ const Settings = () => {
             </div>
             <div className="space-y-2">
               <Label>Registration Number</Label>
-              <Input value={company.registrationNumber} onChange={(e) => setCompany({ ...company, registrationNumber: e.target.value })} />
+              <Input
+                value={company.registrationNumber}
+                onChange={(e) => setCompany({ ...company, registrationNumber: e.target.value })}
+              />
             </div>
             <div className="space-y-2">
               <Label>Address</Label>
@@ -354,10 +371,7 @@ const Settings = () => {
               </p>
             ) : (
               backups.map((backup) => (
-                <div
-                  key={backup.id}
-                  className="flex items-center justify-between border rounded-lg px-4 py-3"
-                >
+                <div key={backup.id} className="flex items-center justify-between border rounded-lg px-4 py-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="min-w-0">
                       <p className="text-sm font-medium truncate">{backup.file_name}</p>
@@ -370,11 +384,7 @@ const Settings = () => {
                     </Badge>
                   </div>
                   <div className="flex items-center gap-1">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => downloadBackup(backup)}
-                    >
+                    <Button size="sm" variant="ghost" onClick={() => downloadBackup(backup)}>
                       <Download className="h-4 w-4" />
                     </Button>
                     <Button
@@ -398,28 +408,24 @@ const Settings = () => {
             <p className="text-xs text-muted-foreground mb-3">
               Upload a previously downloaded JSON backup file to restore your data. This will replace all current data.
             </p>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".json"
-              onChange={handleFileSelect}
-              className="hidden"
-            />
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => fileInputRef.current?.click()}
-            >
+            <input ref={fileInputRef} type="file" accept=".json" onChange={handleFileSelect} className="hidden" />
+            <Button size="sm" variant="outline" onClick={() => fileInputRef.current?.click()}>
               <Upload className="h-4 w-4 mr-2" />
               Upload Backup File
             </Button>
           </div>
 
           {/* Restore Confirmation Dialog */}
-          <Dialog open={restoreDialogOpen} onOpenChange={(open) => {
-            setRestoreDialogOpen(open);
-            if (!open) { setRestoreFile(null); setRestorePreview(null); }
-          }}>
+          <Dialog
+            open={restoreDialogOpen}
+            onOpenChange={(open) => {
+              setRestoreDialogOpen(open);
+              if (!open) {
+                setRestoreFile(null);
+                setRestorePreview(null);
+              }
+            }}
+          >
             <DialogContent>
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
@@ -430,17 +436,31 @@ const Settings = () => {
               {restorePreview && (
                 <div className="space-y-3">
                   <p className="text-sm text-muted-foreground">
-                    This will <span className="font-semibold text-destructive">replace all current data</span> with the backup contents:
+                    This will <span className="font-semibold text-destructive">replace all current data</span> with the
+                    backup contents:
                   </p>
                   <div className="bg-muted rounded-lg p-3 text-sm space-y-1">
-                    <p><span className="font-medium">File:</span> {restoreFile?.name}</p>
-                    <p><span className="font-medium">Backup date:</span> {restorePreview.exported_at ? new Date(restorePreview.exported_at).toLocaleString() : "Unknown"}</p>
-                    <p><span className="font-medium">Employees:</span> {restorePreview.employees.length}</p>
-                    <p><span className="font-medium">Payroll runs:</span> {restorePreview.payroll_runs.length}</p>
-                    <p><span className="font-medium">Payslips:</span> {restorePreview.payslips.length}</p>
+                    <p>
+                      <span className="font-medium">File:</span> {restoreFile?.name}
+                    </p>
+                    <p>
+                      <span className="font-medium">Backup date:</span>{" "}
+                      {restorePreview.exported_at ? new Date(restorePreview.exported_at).toLocaleString() : "Unknown"}
+                    </p>
+                    <p>
+                      <span className="font-medium">Employees:</span> {restorePreview.employees.length}
+                    </p>
+                    <p>
+                      <span className="font-medium">Payroll runs:</span> {restorePreview.payroll_runs.length}
+                    </p>
+                    <p>
+                      <span className="font-medium">Payslips:</span> {restorePreview.payslips.length}
+                    </p>
                   </div>
                   <div className="flex justify-end gap-3 mt-4">
-                    <Button variant="outline" onClick={() => setRestoreDialogOpen(false)}>Cancel</Button>
+                    <Button variant="outline" onClick={() => setRestoreDialogOpen(false)}>
+                      Cancel
+                    </Button>
                     <Button onClick={handleRestore} disabled={restoring} className="bg-orange-600 hover:bg-orange-700">
                       {restoring && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                       Yes, Restore Data
@@ -464,7 +484,9 @@ const Settings = () => {
             <div className="space-y-2">
               <Label>EPF Employee Rate (%)</Label>
               <Input
-                value={ratesUnlocked ? editRates.epfEmployeeRate : `${(statutoryConfig.epfEmployeeRate * 100).toFixed(0)}%`}
+                value={
+                  ratesUnlocked ? editRates.epfEmployeeRate : `${(statutoryConfig.epfEmployeeRate * 100).toFixed(0)}%`
+                }
                 onChange={(e) => setEditRates({ ...editRates, epfEmployeeRate: e.target.value })}
                 readOnly={!ratesUnlocked}
                 className={ratesUnlocked ? "font-mono" : "bg-muted font-mono"}
@@ -473,7 +495,9 @@ const Settings = () => {
             <div className="space-y-2">
               <Label>EPF Employer Rate ≤ RM5,000 (%)</Label>
               <Input
-                value={ratesUnlocked ? editRates.epfEmployerRate : `${(statutoryConfig.epfEmployerRate * 100).toFixed(0)}%`}
+                value={
+                  ratesUnlocked ? editRates.epfEmployerRate : `${(statutoryConfig.epfEmployerRate * 100).toFixed(0)}%`
+                }
                 onChange={(e) => setEditRates({ ...editRates, epfEmployerRate: e.target.value })}
                 readOnly={!ratesUnlocked}
                 className={ratesUnlocked ? "font-mono" : "bg-muted font-mono"}
@@ -482,7 +506,11 @@ const Settings = () => {
             <div className="space-y-2">
               <Label>EPF Employer Rate &gt; RM5,000 (%)</Label>
               <Input
-                value={ratesUnlocked ? editRates.epfEmployerRateAbove5k : `${(statutoryConfig.epfEmployerRateAbove5k * 100).toFixed(0)}%`}
+                value={
+                  ratesUnlocked
+                    ? editRates.epfEmployerRateAbove5k
+                    : `${(statutoryConfig.epfEmployerRateAbove5k * 100).toFixed(0)}%`
+                }
                 onChange={(e) => setEditRates({ ...editRates, epfEmployerRateAbove5k: e.target.value })}
                 readOnly={!ratesUnlocked}
                 className={ratesUnlocked ? "font-mono" : "bg-muted font-mono"}
@@ -491,7 +519,9 @@ const Settings = () => {
             <div className="space-y-2">
               <Label>EIS Rate (%)</Label>
               <Input
-                value={ratesUnlocked ? editRates.eisEmployeeRate : `${(statutoryConfig.eisEmployeeRate * 100).toFixed(1)}%`}
+                value={
+                  ratesUnlocked ? editRates.eisEmployeeRate : `${(statutoryConfig.eisEmployeeRate * 100).toFixed(1)}%`
+                }
                 onChange={(e) => setEditRates({ ...editRates, eisEmployeeRate: e.target.value })}
                 readOnly={!ratesUnlocked}
                 className={ratesUnlocked ? "font-mono" : "bg-muted font-mono"}
@@ -512,13 +542,12 @@ const Settings = () => {
             <div>
               <Label>Override Statutory Rates</Label>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {ratesUnlocked ? "Editing enabled — set custom rates below" : "Toggle to manually edit all statutory rates"}
+                {ratesUnlocked
+                  ? "Editing enabled — set custom rates below"
+                  : "Toggle to manually edit all statutory rates"}
               </p>
             </div>
-            <Switch
-              checked={ratesUnlocked}
-              onCheckedChange={toggleRatesUnlocked}
-            />
+            <Switch checked={ratesUnlocked} onCheckedChange={toggleRatesUnlocked} />
           </div>
           {ratesUnlocked && (
             <>
@@ -551,20 +580,44 @@ const Settings = () => {
         {/* Data Management */}
         <div className="bg-card border border-destructive/30 rounded-xl p-6">
           <h3 className="font-semibold text-destructive mb-2">Data Management</h3>
-          <p className="text-xs text-muted-foreground mb-4">Clear all employee records, payroll runs, and payslips to start fresh.</p>
-          <Dialog open={resetDialogOpen} onOpenChange={(open) => { setResetDialogOpen(open); if (!open) setResetPin(""); setPinError(""); }}>
+          <p className="text-xs text-muted-foreground mb-4">
+            Clear all employee records, payroll runs, and payslips to start fresh.
+          </p>
+          <Dialog
+            open={resetDialogOpen}
+            onOpenChange={(open) => {
+              setResetDialogOpen(open);
+              if (!open) setResetPin("");
+              setPinError("");
+            }}
+          >
             <DialogTrigger asChild>
-              <Button variant="destructive" size="sm"><Trash2 className="h-4 w-4 mr-2" />Reset All Data</Button>
+              <Button variant="destructive" size="sm">
+                <Trash2 className="h-4 w-4 mr-2" />
+                Reset All Data
+              </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-destructive" />Confirm Data Reset</DialogTitle>
-                <DialogDescription>This will permanently delete all employees, payroll runs, and payslips. This action cannot be undone.</DialogDescription>
+                <DialogTitle className="flex items-center gap-2">
+                  <AlertTriangle className="h-5 w-5 text-destructive" />
+                  Confirm Data Reset
+                </DialogTitle>
+                <DialogDescription>
+                  This will permanently delete all employees, payroll runs, and payslips. This action cannot be undone.
+                </DialogDescription>
               </DialogHeader>
               <div className="space-y-4">
                 <p className="text-sm text-muted-foreground">Enter the 4-digit security PIN to proceed:</p>
                 <div className="flex justify-center">
-                  <InputOTP maxLength={4} value={resetPin} onChange={(val) => { setResetPin(val); setPinError(""); }}>
+                  <InputOTP
+                    maxLength={4}
+                    value={resetPin}
+                    onChange={(val) => {
+                      setResetPin(val);
+                      setPinError("");
+                    }}
+                  >
                     <InputOTPGroup>
                       <InputOTPSlot index={0} />
                       <InputOTPSlot index={1} />
@@ -576,15 +629,28 @@ const Settings = () => {
                 {pinError && <p className="text-sm text-destructive text-center">{pinError}</p>}
               </div>
               <div className="flex justify-end gap-3 mt-4">
-                <Button variant="outline" onClick={() => { setResetDialogOpen(false); setResetPin(""); setPinError(""); }}>Cancel</Button>
-                <Button variant="destructive" onClick={() => {
-                  if (resetPin !== "4473") {
-                    setPinError("Incorrect PIN. Please try again.");
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setResetDialogOpen(false);
                     setResetPin("");
-                    return;
-                  }
-                  handleReset();
-                }} disabled={resetting || resetPin.length !== 4}>
+                    setPinError("");
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="destructive"
+                  onClick={() => {
+                    if (resetPin !== "4473") {
+                      setPinError("Incorrect PIN. Please try again.");
+                      setResetPin("");
+                      return;
+                    }
+                    handleReset();
+                  }}
+                  disabled={resetting || resetPin.length !== 4}
+                >
                   {resetting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                   Yes, Reset Everything
                 </Button>

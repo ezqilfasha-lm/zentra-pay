@@ -198,6 +198,7 @@ export type Database = {
           company_name: string
           company_registration: string
           created_at: string
+          custom_statutory_rates: Json | null
           email: string
           id: string
           name: string
@@ -209,6 +210,7 @@ export type Database = {
           company_name?: string
           company_registration?: string
           created_at?: string
+          custom_statutory_rates?: Json | null
           email?: string
           id: string
           name?: string
@@ -220,6 +222,7 @@ export type Database = {
           company_name?: string
           company_registration?: string
           created_at?: string
+          custom_statutory_rates?: Json | null
           email?: string
           id?: string
           name?: string

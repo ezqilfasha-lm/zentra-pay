@@ -25,7 +25,7 @@ interface Backup {
 }
 
 const Settings = () => {
-  const { statutoryConfig, companyName, companyRegistration, companyAddress, updateCompany, resetEmployees, fetchAll, initialized } = usePayrollStore();
+  const { statutoryConfig, companyName, companyRegistration, companyAddress, updateCompany, resetEmployees, fetchAll, initialized, updateStatutoryConfig } = usePayrollStore();
   const { user } = useAuth();
 
   useEffect(() => {
@@ -50,9 +50,33 @@ const Settings = () => {
   const [restorePreview, setRestorePreview] = useState<any>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Statutory rates editing state
+  const [ratesUnlocked, setRatesUnlocked] = useState(false);
+  const [ratesSaving, setRatesSaving] = useState(false);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [editRates, setEditRates] = useState({
+    epfEmployeeRate: (statutoryConfig.epfEmployeeRate * 100).toString(),
+    epfEmployerRate: (statutoryConfig.epfEmployerRate * 100).toString(),
+    epfEmployerRateAbove5k: (statutoryConfig.epfEmployerRateAbove5k * 100).toString(),
+    eisEmployeeRate: (statutoryConfig.eisEmployeeRate * 100).toString(),
+    eisWageCap: statutoryConfig.eisWageCap.toString(),
+    pcbEnabled: statutoryConfig.pcbEnabled,
+  });
+
   useEffect(() => {
     setCompany({ name: companyName, registrationNumber: companyRegistration, address: companyAddress });
   }, [companyName, companyRegistration, companyAddress]);
+
+  useEffect(() => {
+    setEditRates({
+      epfEmployeeRate: (statutoryConfig.epfEmployeeRate * 100).toString(),
+      epfEmployerRate: (statutoryConfig.epfEmployerRate * 100).toString(),
+      epfEmployerRateAbove5k: (statutoryConfig.epfEmployerRateAbove5k * 100).toString(),
+      eisEmployeeRate: (statutoryConfig.eisEmployeeRate * 100).toString(),
+      eisWageCap: statutoryConfig.eisWageCap.toString(),
+      pcbEnabled: statutoryConfig.pcbEnabled,
+    });
+  }, [statutoryConfig]);
 
   useEffect(() => {
     if (user) {
@@ -162,6 +186,45 @@ const Settings = () => {
       toast.error(err.message || "Failed to restore backup");
     }
     setRestoring(false);
+  };
+
+  const handlePcbPressStart = () => {
+    longPressTimerRef.current = setTimeout(() => {
+      setRatesUnlocked((prev) => {
+        const next = !prev;
+        toast.info(next ? "Statutory rates unlocked for editing" : "Statutory rates locked");
+        return next;
+      });
+    }, 5000);
+  };
+
+  const handlePcbPressEnd = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  const saveStatutoryRates = async () => {
+    setRatesSaving(true);
+    const customRates = {
+      epfEmployeeRate: parseFloat(editRates.epfEmployeeRate) / 100,
+      epfEmployerRate: parseFloat(editRates.epfEmployerRate) / 100,
+      epfEmployerRateAbove5k: parseFloat(editRates.epfEmployerRateAbove5k) / 100,
+      eisEmployeeRate: parseFloat(editRates.eisEmployeeRate) / 100,
+      eisEmployerRate: parseFloat(editRates.eisEmployeeRate) / 100,
+      eisWageCap: parseFloat(editRates.eisWageCap),
+      pcbEnabled: editRates.pcbEnabled,
+    };
+    await updateStatutoryConfig(customRates);
+    setRatesSaving(false);
+    toast.success("Statutory rates updated");
+  };
+
+  const resetStatutoryRates = async () => {
+    await updateStatutoryConfig(null);
+    setRatesUnlocked(false);
+    toast.success("Statutory rates reset to defaults");
   };
 
   const formatBytes = (bytes: number) => {
@@ -396,38 +459,92 @@ const Settings = () => {
 
         {/* Statutory Rates */}
         <div className="bg-card border rounded-xl p-6">
-          <h3 className="font-semibold text-foreground mb-4">Statutory Rates</h3>
-          <p className="text-xs text-muted-foreground mb-4">These rates are used for payroll calculations. Contact support to modify.</p>
+          <h3 className="font-semibold text-foreground mb-2">Statutory Rates</h3>
+          <p className="text-xs text-muted-foreground mb-4">
+            {ratesUnlocked
+              ? "Rates are unlocked. Edit values and save, or reset to defaults."
+              : "Hold the PCB switch for 5 seconds to unlock editing."}
+          </p>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>EPF Employee Rate</Label>
-              <Input value={`${(statutoryConfig.epfEmployeeRate * 100).toFixed(0)}%`} readOnly className="bg-muted font-mono" />
+              <Label>EPF Employee Rate (%)</Label>
+              <Input
+                value={ratesUnlocked ? editRates.epfEmployeeRate : `${(statutoryConfig.epfEmployeeRate * 100).toFixed(0)}%`}
+                onChange={(e) => setEditRates({ ...editRates, epfEmployeeRate: e.target.value })}
+                readOnly={!ratesUnlocked}
+                className={ratesUnlocked ? "font-mono" : "bg-muted font-mono"}
+              />
             </div>
             <div className="space-y-2">
-              <Label>EPF Employer Rate (≤ RM5,000)</Label>
-              <Input value={`${(statutoryConfig.epfEmployerRate * 100).toFixed(0)}%`} readOnly className="bg-muted font-mono" />
+              <Label>EPF Employer Rate ≤ RM5,000 (%)</Label>
+              <Input
+                value={ratesUnlocked ? editRates.epfEmployerRate : `${(statutoryConfig.epfEmployerRate * 100).toFixed(0)}%`}
+                onChange={(e) => setEditRates({ ...editRates, epfEmployerRate: e.target.value })}
+                readOnly={!ratesUnlocked}
+                className={ratesUnlocked ? "font-mono" : "bg-muted font-mono"}
+              />
             </div>
             <div className="space-y-2">
-              <Label>EPF Employer Rate (&gt; RM5,000)</Label>
-              <Input value={`${(statutoryConfig.epfEmployerRateAbove5k * 100).toFixed(0)}%`} readOnly className="bg-muted font-mono" />
+              <Label>EPF Employer Rate &gt; RM5,000 (%)</Label>
+              <Input
+                value={ratesUnlocked ? editRates.epfEmployerRateAbove5k : `${(statutoryConfig.epfEmployerRateAbove5k * 100).toFixed(0)}%`}
+                onChange={(e) => setEditRates({ ...editRates, epfEmployerRateAbove5k: e.target.value })}
+                readOnly={!ratesUnlocked}
+                className={ratesUnlocked ? "font-mono" : "bg-muted font-mono"}
+              />
             </div>
             <div className="space-y-2">
-              <Label>EIS Rate</Label>
-              <Input value={`${(statutoryConfig.eisEmployeeRate * 100).toFixed(1)}%`} readOnly className="bg-muted font-mono" />
+              <Label>EIS Rate (%)</Label>
+              <Input
+                value={ratesUnlocked ? editRates.eisEmployeeRate : `${(statutoryConfig.eisEmployeeRate * 100).toFixed(1)}%`}
+                onChange={(e) => setEditRates({ ...editRates, eisEmployeeRate: e.target.value })}
+                readOnly={!ratesUnlocked}
+                className={ratesUnlocked ? "font-mono" : "bg-muted font-mono"}
+              />
             </div>
             <div className="space-y-2">
-              <Label>EIS Wage Cap</Label>
-              <Input value={`RM ${statutoryConfig.eisWageCap.toLocaleString()}`} readOnly className="bg-muted font-mono" />
+              <Label>EIS Wage Cap (RM)</Label>
+              <Input
+                value={ratesUnlocked ? editRates.eisWageCap : `RM ${statutoryConfig.eisWageCap.toLocaleString()}`}
+                onChange={(e) => setEditRates({ ...editRates, eisWageCap: e.target.value })}
+                readOnly={!ratesUnlocked}
+                className={ratesUnlocked ? "font-mono" : "bg-muted font-mono"}
+              />
             </div>
           </div>
           <Separator className="my-4" />
           <div className="flex items-center justify-between">
             <div>
               <Label>PCB (Monthly Tax Deduction)</Label>
-              <p className="text-xs text-muted-foreground mt-0.5">Enable progressive tax calculation</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {ratesUnlocked ? "Toggle to enable/disable" : "Hold for 5 seconds to unlock all rates"}
+              </p>
             </div>
-            <Switch checked={statutoryConfig.pcbEnabled} disabled />
+            <div
+              onMouseDown={ratesUnlocked ? undefined : handlePcbPressStart}
+              onMouseUp={ratesUnlocked ? undefined : handlePcbPressEnd}
+              onMouseLeave={ratesUnlocked ? undefined : handlePcbPressEnd}
+              onTouchStart={ratesUnlocked ? undefined : handlePcbPressStart}
+              onTouchEnd={ratesUnlocked ? undefined : handlePcbPressEnd}
+            >
+              <Switch
+                checked={ratesUnlocked ? editRates.pcbEnabled : statutoryConfig.pcbEnabled}
+                disabled={!ratesUnlocked}
+                onCheckedChange={(checked) => ratesUnlocked && setEditRates({ ...editRates, pcbEnabled: checked })}
+              />
+            </div>
           </div>
+          {ratesUnlocked && (
+            <div className="flex items-center gap-3 mt-4">
+              <Button onClick={saveStatutoryRates} size="sm" disabled={ratesSaving}>
+                {ratesSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+                Save Rates
+              </Button>
+              <Button onClick={resetStatutoryRates} size="sm" variant="outline">
+                Reset to Defaults
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* Data Management */}

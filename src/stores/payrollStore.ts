@@ -65,6 +65,7 @@ interface PayrollStore {
   initialized: boolean;
 
   updateCompany: (data: { name?: string; registrationNumber?: string; address?: string }) => Promise<void>;
+  updateStatutoryConfig: (customRates: Partial<StatutoryConfig> | null) => Promise<void>;
 
   // Async DB operations
   fetchAll: () => Promise<void>;
@@ -109,6 +110,23 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     }
   },
 
+  updateStatutoryConfig: async (customRates) => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+
+    const { error } = await supabase.from("profiles").update({
+      custom_statutory_rates: customRates as any,
+    } as any).eq("id", user.id);
+
+    if (!error) {
+      if (customRates) {
+        set({ statutoryConfig: { ...defaultStatutoryConfig, ...customRates } });
+      } else {
+        set({ statutoryConfig: defaultStatutoryConfig });
+      }
+    }
+  },
+
   fetchAll: async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
@@ -125,18 +143,23 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     const employees = (empRes.data || []).map(dbToEmployee);
     const payrollRuns = (runRes.data || []).map(dbToPayrollRun);
 
-    // Map employees by id for payslip enrichment
     const empMap = new Map(employees.map((e) => [e.id, e]));
     const payslips = (psRes.data || []).map((row: any) =>
       dbToPayslip(row, empMap.get(row.employee_id))
     );
 
     const profile = profileRes.data as any;
+    const customRates = profile?.custom_statutory_rates;
+    const statutoryConfig = customRates
+      ? { ...defaultStatutoryConfig, ...customRates }
+      : defaultStatutoryConfig;
+
     set({
       employees, payrollRuns, payslips,
       companyName: profile?.company_name || "My Company",
       companyRegistration: profile?.company_registration || "",
       companyAddress: profile?.company_address || "",
+      statutoryConfig,
       loading: false, initialized: true,
     });
   },

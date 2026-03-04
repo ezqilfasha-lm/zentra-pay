@@ -50,7 +50,11 @@ const Settings = () => {
     fetchAll(activeCompanyId);
   }, [activeCompanyId, fetchAll]);
 
-  //const [company, setCompany] = useState({ name: companyName, registrationNumber: companyRegistration, address: companyAddress });
+  const [company, setCompany] = useState({
+    name: companyName,
+    registrationNumber: companyRegistration,
+    address: companyAddress,
+  });
   const [profileName, setProfileName] = useState("");
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileSaving, setProfileSaving] = useState(false);

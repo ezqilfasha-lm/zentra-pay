@@ -63,7 +63,7 @@ export default function Login() {
         <CardHeader className="text-center">
           <img src={zentraPayLogo} alt="ZentraPay" className="mx-auto mb-3 h-14 w-14 rounded-xl object-cover" />
           <CardTitle className="text-2xl font-bold">ZentraPay</CardTitle>
-          <CardDescription>Payroll management made simple</CardDescription>
+          <CardDescription>The Infrastructure Behind Every Payday</CardDescription>
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="login">

@@ -8,13 +8,37 @@ import { Users, DollarSign, Building2, TrendingUp, Clock, Loader2 } from "lucide
 import { Badge } from "@/components/ui/badge";
 
 const Dashboard = () => {
-  const { employees, payrollRuns, payslips, companyName, fetchAll, initialized, loading } = usePayrollStore();
+  const { employees, payrollRuns, payslips, fetchAll, initialized, loading } = usePayrollStore();
   const { user, activeCompanyId } = useAuth();
   const [profileName, setProfileName] = useState<string>("");
+  const [companyDisplayName, setCompanyDisplayName] = useState<string>("");
 
   useEffect(() => {
     fetchAll(activeCompanyId);
   }, [activeCompanyId, fetchAll]);
+
+  // Fetch company name from companies table, tenant-aware
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!activeCompanyId) {
+      setCompanyDisplayName("");
+      return;
+    }
+
+    supabase
+      .from("companies")
+      .select("name")
+      .eq("id", activeCompanyId)
+      .single()
+      .then(({ data }) => {
+        if (!cancelled) {
+          setCompanyDisplayName(data?.name || "");
+        }
+      });
+
+    return () => { cancelled = true; };
+  }, [activeCompanyId]);
 
   useEffect(() => {
     if (user) {
@@ -60,7 +84,7 @@ const Dashboard = () => {
         {/* Welcome */}
         <div>
           <h2 className="text-2xl font-bold text-foreground">Welcome back, {profileName} 👋</h2>
-          <p className="text-sm text-muted-foreground mt-1">{companyName} — Payroll overview for {monthNames[latestRun?.month || 0]} {latestRun?.year || new Date().getFullYear()}</p>
+          <p className="text-sm text-muted-foreground mt-1">{companyDisplayName} — Payroll overview for {monthNames[latestRun?.month || 0]} {latestRun?.year || new Date().getFullYear()}</p>
         </div>
 
         {/* Stats Grid */}

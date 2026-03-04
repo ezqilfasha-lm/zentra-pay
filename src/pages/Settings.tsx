@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { AppLayout } from "@/components/AppLayout";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { useAuth } from "@/contexts/AuthContext";
@@ -10,7 +10,7 @@ import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AlertTriangle, Save, Trash2, Loader2, Download, Database, RefreshCw } from "lucide-react";
+import { AlertTriangle, Save, Trash2, Loader2, Download, Database, RefreshCw, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 
@@ -44,6 +44,11 @@ const Settings = () => {
   const [backupsLoading, setBackupsLoading] = useState(true);
   const [backupFormat, setBackupFormat] = useState<string>("json");
   const [generatingBackup, setGeneratingBackup] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [restoreDialogOpen, setRestoreDialogOpen] = useState(false);
+  const [restoreFile, setRestoreFile] = useState<File | null>(null);
+  const [restorePreview, setRestorePreview] = useState<any>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setCompany({ name: companyName, registrationNumber: companyRegistration, address: companyAddress });
@@ -113,6 +118,50 @@ const Settings = () => {
     await supabase.from("backups").delete().eq("id", backup.id);
     toast.success("Backup deleted");
     await fetchBackups();
+  };
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.name.endsWith(".json")) {
+      toast.error("Only JSON backup files are supported for restore");
+      return;
+    }
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed.employees || !parsed.payroll_runs || !parsed.payslips) {
+        toast.error("Invalid backup file format");
+        return;
+      }
+      setRestoreFile(file);
+      setRestorePreview(parsed);
+      setRestoreDialogOpen(true);
+    } catch {
+      toast.error("Failed to parse backup file");
+    }
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const handleRestore = async () => {
+    if (!restorePreview) return;
+    setRestoring(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("restore-backup", {
+        body: { backup: restorePreview },
+      });
+      if (error) throw error;
+      toast.success(
+        `Restored ${data.restored.employees} employees, ${data.restored.payroll_runs} payroll runs, ${data.restored.payslips} payslips`
+      );
+      setRestoreDialogOpen(false);
+      setRestoreFile(null);
+      setRestorePreview(null);
+      fetchAll();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to restore backup");
+    }
+    setRestoring(false);
   };
 
   const formatBytes = (bytes: number) => {
@@ -212,7 +261,7 @@ const Settings = () => {
             Generate and download backups of your data. Automatic backups run daily.
           </p>
 
-          <div className="flex items-center gap-3 mb-4">
+          <div className="flex flex-wrap items-center gap-3 mb-4">
             <Select value={backupFormat} onValueChange={setBackupFormat}>
               <SelectTrigger className="w-32">
                 <SelectValue />
@@ -283,6 +332,66 @@ const Settings = () => {
               ))
             )}
           </div>
+
+          {/* Restore from Backup */}
+          <Separator className="my-4" />
+          <div>
+            <h4 className="text-sm font-medium text-foreground mb-1">Restore from Backup</h4>
+            <p className="text-xs text-muted-foreground mb-3">
+              Upload a previously downloaded JSON backup file to restore your data. This will replace all current data.
+            </p>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json"
+              onChange={handleFileSelect}
+              className="hidden"
+            />
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Upload className="h-4 w-4 mr-2" />
+              Upload Backup File
+            </Button>
+          </div>
+
+          {/* Restore Confirmation Dialog */}
+          <Dialog open={restoreDialogOpen} onOpenChange={(open) => {
+            setRestoreDialogOpen(open);
+            if (!open) { setRestoreFile(null); setRestorePreview(null); }
+          }}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <AlertTriangle className="h-5 w-5 text-orange-500" />
+                  Confirm Restore from Backup
+                </DialogTitle>
+              </DialogHeader>
+              {restorePreview && (
+                <div className="space-y-3">
+                  <p className="text-sm text-muted-foreground">
+                    This will <span className="font-semibold text-destructive">replace all current data</span> with the backup contents:
+                  </p>
+                  <div className="bg-muted rounded-lg p-3 text-sm space-y-1">
+                    <p><span className="font-medium">File:</span> {restoreFile?.name}</p>
+                    <p><span className="font-medium">Backup date:</span> {restorePreview.exported_at ? new Date(restorePreview.exported_at).toLocaleString() : "Unknown"}</p>
+                    <p><span className="font-medium">Employees:</span> {restorePreview.employees.length}</p>
+                    <p><span className="font-medium">Payroll runs:</span> {restorePreview.payroll_runs.length}</p>
+                    <p><span className="font-medium">Payslips:</span> {restorePreview.payslips.length}</p>
+                  </div>
+                  <div className="flex justify-end gap-3 mt-4">
+                    <Button variant="outline" onClick={() => setRestoreDialogOpen(false)}>Cancel</Button>
+                    <Button onClick={handleRestore} disabled={restoring} className="bg-orange-600 hover:bg-orange-700">
+                      {restoring && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                      Yes, Restore Data
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </DialogContent>
+          </Dialog>
         </div>
 
         {/* Statutory Rates */}

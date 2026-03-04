@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Calculator, FileText, Settings, LogOut } from "lucide-react";
+import { LayoutDashboard, Users, Calculator, FileText, Settings, LogOut, ShieldCheck } from "lucide-react";
 import zentraPayLogo from "@/assets/zentrapay-logo.png";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
@@ -18,12 +18,12 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 
-const mainItems = [
-  { title: "Dashboard", url: "/", icon: LayoutDashboard },
-  { title: "Employees", url: "/employees", icon: Users },
-  { title: "Payroll", url: "/payroll", icon: Calculator },
-  { title: "Payslips", url: "/payslips", icon: FileText },
-  { title: "Settings", url: "/settings", icon: Settings },
+const allItems = [
+  { title: "Dashboard", url: "/", icon: LayoutDashboard, module: null },
+  { title: "Employees", url: "/employees", icon: Users, module: "employees" as const },
+  { title: "Payroll", url: "/payroll", icon: Calculator, module: "payroll" as const },
+  { title: "Payslips", url: "/payslips", icon: FileText, module: "payslips" as const },
+  { title: "Settings", url: "/settings", icon: Settings, module: "settings" as const },
 ];
 
 export function AppSidebar() {
@@ -32,7 +32,16 @@ export function AppSidebar() {
   const location = useLocation();
   const currentPath = location.pathname;
   const { companyName } = usePayrollStore();
-  const { user, role, signOut } = useAuth();
+  const { user, role, modulePermissions, signOut } = useAuth();
+
+  const isAdmin = role === "admin";
+
+  // Filter items based on module permissions (admins see everything)
+  const mainItems = allItems.filter((item) => {
+    if (!item.module) return true; // Dashboard always visible
+    if (isAdmin) return true;
+    return modulePermissions[item.module];
+  });
 
   return (
     <Sidebar collapsible="icon">
@@ -76,6 +85,30 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        {isAdmin && (
+          <SidebarGroup>
+            <SidebarGroupLabel className="text-sidebar-foreground/40 text-[10px] uppercase tracking-[0.15em]">
+              {!collapsed && "Admin"}
+            </SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild isActive={currentPath === "/user-management"}>
+                    <NavLink
+                      to="/user-management"
+                      className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+                      activeClassName="bg-sidebar-accent text-sidebar-foreground font-medium"
+                    >
+                      <ShieldCheck className="h-4 w-4 shrink-0" />
+                      {!collapsed && <span>User Management</span>}
+                    </NavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
       </SidebarContent>
 
       <SidebarFooter className="px-4 py-4">

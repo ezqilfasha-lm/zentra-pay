@@ -107,6 +107,30 @@ export type Database = {
         }
         Relationships: []
       }
+      module_permissions: {
+        Row: {
+          created_at: string
+          has_access: boolean
+          id: string
+          module: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          has_access?: boolean
+          id?: string
+          module: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          has_access?: boolean
+          id?: string
+          module?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       payroll_runs: {
         Row: {
           created_at: string

@@ -1,30 +1,59 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/AppLayout";
 import { usePayrollStore } from "@/stores/payrollStore";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { AlertTriangle, Save, Trash2 } from "lucide-react";
+import { AlertTriangle, Save, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 const Settings = () => {
   const { statutoryConfig, companyName, companyRegistration, companyAddress, adminUser, updateCompany, updateAdminUser, resetEmployees } = usePayrollStore();
+  const { user } = useAuth();
 
   const [company, setCompany] = useState({ name: companyName, registrationNumber: companyRegistration, address: companyAddress });
-  const [admin, setAdmin] = useState({ name: adminUser.name, email: adminUser.email });
+  const [profileName, setProfileName] = useState("");
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileSaving, setProfileSaving] = useState(false);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      supabase
+        .from("profiles")
+        .select("name")
+        .eq("id", user.id)
+        .single()
+        .then(({ data }) => {
+          setProfileName(data?.name || "");
+          setProfileLoading(false);
+        });
+    }
+  }, [user]);
 
   const saveCompany = () => {
     updateCompany(company);
     toast.success("Company info updated");
   };
 
-  const saveAdmin = () => {
-    updateAdminUser(admin);
-    toast.success("Admin profile updated");
+  const saveProfile = async () => {
+    if (!user) return;
+    setProfileSaving(true);
+    const { error } = await supabase
+      .from("profiles")
+      .update({ name: profileName })
+      .eq("id", user.id);
+    setProfileSaving(false);
+    if (error) {
+      toast.error("Failed to update profile");
+    } else {
+      toast.success("Profile name updated");
+    }
   };
 
   const handleReset = () => {
@@ -58,17 +87,25 @@ const Settings = () => {
 
         {/* Admin Profile */}
         <div className="bg-card border rounded-xl p-6">
-          <h3 className="font-semibold text-foreground mb-4">Admin Profile</h3>
+          <h3 className="font-semibold text-foreground mb-4">Your Profile</h3>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Name</Label>
-              <Input value={admin.name} onChange={(e) => setAdmin({ ...admin, name: e.target.value })} />
+              <Label>Display Name</Label>
+              <Input
+                value={profileName}
+                onChange={(e) => setProfileName(e.target.value)}
+                placeholder="Enter your name"
+                disabled={profileLoading}
+              />
             </div>
             <div className="space-y-2">
               <Label>Email</Label>
-              <Input type="email" value={admin.email} onChange={(e) => setAdmin({ ...admin, email: e.target.value })} />
+              <Input type="email" value={user?.email || ""} readOnly className="bg-muted" />
             </div>
-            <Button onClick={saveAdmin} size="sm"><Save className="h-4 w-4 mr-2" />Save Profile</Button>
+            <Button onClick={saveProfile} size="sm" disabled={profileSaving}>
+              {profileSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+              Save Profile
+            </Button>
           </div>
         </div>
 

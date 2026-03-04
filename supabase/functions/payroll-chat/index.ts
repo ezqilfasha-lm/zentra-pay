@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -6,7 +7,7 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-const SYSTEM_PROMPT = `You are a knowledgeable Malaysian payroll assistant called "PayrollPay AI". You help users understand payroll concepts, statutory contributions, deductions, and Malaysian employment regulations.
+const BASE_SYSTEM_PROMPT = `You are a knowledgeable Malaysian payroll assistant called "PayrollPay AI". You help users understand payroll concepts, statutory contributions, deductions, and Malaysian employment regulations.
 
 Key knowledge areas:
 - **EPF (KWSP)**: Employee contribution 11% of wages. Employer contribution 13% for wages ≤ RM5,000, 12% for wages > RM5,000.
@@ -20,7 +21,9 @@ Guidelines:
 - Be concise and helpful. Use bullet points and tables when explaining rate structures.
 - If asked about something outside Malaysian payroll, politely redirect.
 - Use RM (Ringgit Malaysia) for currency references.
-- When uncertain, advise users to consult LHDN, KWSP, or PERKESO official resources.`;
+- When uncertain, advise users to consult LHDN, KWSP, or PERKESO official resources.
+- When the user asks about their specific employees or payroll data, reference the data provided in the context below.
+- If the user asks about a specific employee, look them up by name in the data.`;
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -32,6 +35,79 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
+    // Authenticate user and fetch their data
+    let contextBlock = "";
+    const authHeader = req.headers.get("Authorization");
+    if (authHeader?.startsWith("Bearer ")) {
+      const supabase = createClient(
+        Deno.env.get("SUPABASE_URL")!,
+        Deno.env.get("SUPABASE_ANON_KEY")!,
+        { global: { headers: { Authorization: authHeader } } }
+      );
+
+      const token = authHeader.replace("Bearer ", "");
+      const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(token);
+
+      if (!claimsError && claimsData?.claims?.sub) {
+        const userId = claimsData.claims.sub;
+
+        // Fetch user data in parallel
+        const [empRes, runRes, psRes, profileRes] = await Promise.all([
+          supabase.from("employees").select("name, position, basic_salary, allowances, status, date_joined, custom_pay_items").order("name"),
+          supabase.from("payroll_runs").select("month, year, status, created_at").order("created_at", { ascending: false }).limit(5),
+          supabase.from("payslips").select("employee_id, gross_pay, net_pay, total_deductions, earnings, deductions, employer_contributions, payroll_run_id").order("created_at", { ascending: false }).limit(20),
+          supabase.from("profiles").select("company_name, company_registration").eq("id", userId).single(),
+        ]);
+
+        const employees = empRes.data || [];
+        const runs = runRes.data || [];
+        const payslips = psRes.data || [];
+        const profile = profileRes.data;
+
+        // Build employee summary with their latest payslip data
+        const empMap = new Map(employees.map((e: any, i: number) => [i, e]));
+        
+        const empSummaries = employees.map((e: any) => {
+          const empPayslips = payslips.filter((p: any) => {
+            // Match by checking if employee name appears (since we don't have employee_id in employee select)
+            return true; // We'll include all payslips in a separate section
+          });
+          const customItems = e.custom_pay_items?.length
+            ? `Custom items: ${(e.custom_pay_items as any[]).map((ci: any) => `${ci.name}: RM${ci.amount} (${ci.type})`).join(", ")}`
+            : "";
+          return `- ${e.name} | ${e.position} | Basic: RM${e.basic_salary} | Allowances: RM${e.allowances} | Status: ${e.status} | Joined: ${e.date_joined || "N/A"}${customItems ? " | " + customItems : ""}`;
+        });
+
+        const runSummaries = runs.map((r: any) => 
+          `- ${r.month}/${r.year} — ${r.status}`
+        );
+
+        const payslipSummaries = payslips.slice(0, 10).map((p: any) => {
+          const earnings = p.earnings || {};
+          const deductions = p.deductions || {};
+          const employer = p.employer_contributions || {};
+          return `- Gross: RM${p.gross_pay} | Deductions: RM${p.total_deductions} | Net: RM${p.net_pay} | EPF(emp): RM${deductions.epf || 0} | SOCSO(emp): RM${deductions.socso || 0} | EIS(emp): RM${deductions.eis || 0} | PCB: RM${deductions.pcb || 0} | EPF(er): RM${employer.epf || 0} | SOCSO(er): RM${employer.socso || 0} | EIS(er): RM${employer.eis || 0}`;
+        });
+
+        contextBlock = `
+
+--- USER'S COMPANY DATA ---
+Company: ${profile?.company_name || "Not set"} (Reg: ${profile?.company_registration || "Not set"})
+
+Employees (${employees.length} total):
+${empSummaries.join("\n") || "No employees yet."}
+
+Recent Payroll Runs (latest 5):
+${runSummaries.join("\n") || "No payroll runs yet."}
+
+Recent Payslips (latest 10):
+${payslipSummaries.join("\n") || "No payslips yet."}
+--- END DATA ---`;
+      }
+    }
+
+    const systemPrompt = BASE_SYSTEM_PROMPT + contextBlock;
+
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -41,7 +117,7 @@ serve(async (req) => {
       body: JSON.stringify({
         model: "google/gemini-3-flash-preview",
         messages: [
-          { role: "system", content: SYSTEM_PROMPT },
+          { role: "system", content: systemPrompt },
           ...messages,
         ],
         stream: true,

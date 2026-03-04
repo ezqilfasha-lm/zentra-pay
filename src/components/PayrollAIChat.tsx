@@ -4,16 +4,17 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import ReactMarkdown from "react-markdown";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/payroll-chat`;
 
 type Msg = { role: "user" | "assistant"; content: string };
 
 const SUGGESTIONS = [
-  "What is EPF and how is it calculated?",
-  "Explain SOCSO contributions",
-  "How does PCB (monthly tax deduction) work?",
-  "What is EIS and who pays for it?",
+  "Summarise my employees and their salaries",
+  "What are the total statutory costs for my company?",
+  "Explain the deductions on my latest payroll",
+  "How is EPF calculated for my employees?",
 ];
 
 async function streamChat({
@@ -27,11 +28,12 @@ async function streamChat({
   onDone: () => void;
   onError: (msg: string) => void;
 }) {
+  const { data: { session } } = await supabase.auth.getSession();
   const resp = await fetch(CHAT_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+      Authorization: `Bearer ${session?.access_token || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
     },
     body: JSON.stringify({ messages }),
   });

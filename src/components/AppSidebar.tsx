@@ -60,7 +60,7 @@ export function AppSidebar() {
             <div className="flex flex-col">
               <span className="text-sm font-bold text-sidebar-foreground tracking-tight">ZentraPay</span>
               <span className="text-[10px] text-sidebar-foreground/50 uppercase tracking-widest">
-                Developed by Fashatron Solutions
+                By Fashatron Solutions
               </span>
             </div>
           )}

@@ -87,7 +87,7 @@ const Settings = () => {
     pcbEnabled: statutoryConfig.pcbEnabled,
   });
 
-  // Fetch company data from the companies table based on activeCompanyId
+  // Fetch company data from companies table based on activeCompanyId
   useEffect(() => {
     let cancelled = false;
     setCompanyLoading(true);
@@ -319,43 +319,6 @@ const Settings = () => {
 
   return (
     <AppLayout title="Settings">
-      {/* <div className="max-w-2xl space-y-8 animate-fade-in">
-        {/* Company Information */}
-        <div className="bg-card border rounded-xl p-6">
-          <h3 className="font-semibold text-foreground mb-4">Company Information</h3>
-          {companyLoading ? (
-            <div className="space-y-4">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </div>
-          ) : !activeCompanyId ? (
-            <p className="text-sm text-muted-foreground">No company selected.</p>
-          ) : (
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Company Name</Label>
-              <Input value={company.name} onChange={(e) => setCompany({ ...company, name: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label>Registration Number</Label>
-              <Input
-                value={company.registrationNumber}
-                onChange={(e) => setCompany({ ...company, registrationNumber: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Address</Label>
-              <Input value={company.address} onChange={(e) => setCompany({ ...company, address: e.target.value })} />
-            </div>
-            <Button onClick={saveCompany} size="sm" disabled={companySaving}>
-              {companySaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-              Save Company Info
-            </Button>
-          </div>
-          )}
-        </div> */}
-
         {/* Admin Profile */}
         <div className="bg-card border rounded-xl p-6">
           <h3 className="font-semibold text-foreground mb-4">Your Profile</h3>

@@ -9,8 +9,20 @@ import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { AlertTriangle, Save, Trash2, Loader2 } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AlertTriangle, Save, Trash2, Loader2, Download, Database, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+
+interface Backup {
+  id: string;
+  file_name: string;
+  format: string;
+  file_size: number;
+  storage_path: string;
+  status: string;
+  created_at: string;
+}
 
 const Settings = () => {
   const { statutoryConfig, companyName, companyRegistration, companyAddress, updateCompany, resetEmployees, fetchAll, initialized } = usePayrollStore();
@@ -27,10 +39,16 @@ const Settings = () => {
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
 
-  // Sync local state when store loads from DB
+  // Backup state
+  const [backups, setBackups] = useState<Backup[]>([]);
+  const [backupsLoading, setBackupsLoading] = useState(true);
+  const [backupFormat, setBackupFormat] = useState<string>("json");
+  const [generatingBackup, setGeneratingBackup] = useState(false);
+
   useEffect(() => {
     setCompany({ name: companyName, registrationNumber: companyRegistration, address: companyAddress });
   }, [companyName, companyRegistration, companyAddress]);
+
   useEffect(() => {
     if (user) {
       supabase
@@ -42,8 +60,65 @@ const Settings = () => {
           setProfileName(data?.name || "");
           setProfileLoading(false);
         });
+      fetchBackups();
     }
   }, [user]);
+
+  const fetchBackups = async () => {
+    setBackupsLoading(true);
+    const { data, error } = await supabase
+      .from("backups")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (!error && data) {
+      setBackups(data as Backup[]);
+    }
+    setBackupsLoading(false);
+  };
+
+  const generateBackup = async () => {
+    setGeneratingBackup(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-backup", {
+        body: { format: backupFormat },
+      });
+      if (error) throw error;
+      toast.success(`Backup created: ${data.file_name}`);
+      await fetchBackups();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to generate backup");
+    }
+    setGeneratingBackup(false);
+  };
+
+  const downloadBackup = async (backup: Backup) => {
+    const { data, error } = await supabase.storage
+      .from("backups")
+      .download(backup.storage_path);
+    if (error) {
+      toast.error("Failed to download backup");
+      return;
+    }
+    const url = URL.createObjectURL(data);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = backup.file_name;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const deleteBackup = async (backup: Backup) => {
+    await supabase.storage.from("backups").remove([backup.storage_path]);
+    await supabase.from("backups").delete().eq("id", backup.id);
+    toast.success("Backup deleted");
+    await fetchBackups();
+  };
+
+  const formatBytes = (bytes: number) => {
+    if (bytes < 1024) return `${bytes} B`;
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  };
 
   const [companySaving, setCompanySaving] = useState(false);
 
@@ -124,6 +199,89 @@ const Settings = () => {
               {profileSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
               Save Profile
             </Button>
+          </div>
+        </div>
+
+        {/* Database Backups */}
+        <div className="bg-card border rounded-xl p-6">
+          <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2">
+            <Database className="h-5 w-5" />
+            Database Backups
+          </h3>
+          <p className="text-xs text-muted-foreground mb-4">
+            Generate and download backups of your data. Automatic backups run daily.
+          </p>
+
+          <div className="flex items-center gap-3 mb-4">
+            <Select value={backupFormat} onValueChange={setBackupFormat}>
+              <SelectTrigger className="w-32">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="json">JSON</SelectItem>
+                <SelectItem value="csv">CSV</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button onClick={generateBackup} size="sm" disabled={generatingBackup}>
+              {generatingBackup ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Database className="h-4 w-4 mr-2" />
+              )}
+              Generate Backup Now
+            </Button>
+            <Button onClick={fetchBackups} size="sm" variant="outline">
+              <RefreshCw className="h-4 w-4" />
+            </Button>
+          </div>
+
+          <div className="space-y-2">
+            {backupsLoading ? (
+              <div className="flex items-center justify-center py-6 text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                Loading backups...
+              </div>
+            ) : backups.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-4 text-center">
+                No backups yet. Generate your first backup above.
+              </p>
+            ) : (
+              backups.map((backup) => (
+                <div
+                  key={backup.id}
+                  className="flex items-center justify-between border rounded-lg px-4 py-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium truncate">{backup.file_name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {new Date(backup.created_at).toLocaleString()} · {formatBytes(backup.file_size)}
+                      </p>
+                    </div>
+                    <Badge variant="secondary" className="text-[10px] uppercase">
+                      {backup.format}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => downloadBackup(backup)}
+                    >
+                      <Download className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => deleteBackup(backup)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
 

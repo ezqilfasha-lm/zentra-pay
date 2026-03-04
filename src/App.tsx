@@ -11,6 +11,7 @@ import Payroll from "./pages/Payroll";
 import Payslips from "./pages/Payslips";
 import Settings from "./pages/Settings";
 import UserManagement from "./pages/UserManagement";
+import CompanyManagement from "./pages/CompanyManagement";
 import Login from "./pages/Login";
 import NotFound from "./pages/NotFound";
 
@@ -31,6 +32,7 @@ const App = () => (
             <Route path="/payslips" element={<ProtectedRoute requiredModule="payslips"><Payslips /></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute requiredModule="settings"><Settings /></ProtectedRoute>} />
             <Route path="/user-management" element={<ProtectedRoute allowedRoles={["admin"]}><UserManagement /></ProtectedRoute>} />
+            <Route path="/companies" element={<ProtectedRoute allowedRoles={["super_admin"]}><CompanyManagement /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AuthProvider>

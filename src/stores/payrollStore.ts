@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 function dbToEmployee(row: any): Employee {
   return {
     id: row.id,
-    companyId: row.user_id,
+    companyId: row.company_id || row.user_id,
     name: row.name,
     email: row.email || undefined,
     icNumber: row.ic_number,
@@ -29,7 +29,7 @@ function dbToEmployee(row: any): Employee {
 function dbToPayrollRun(row: any): PayrollRun {
   return {
     id: row.id,
-    companyId: row.user_id,
+    companyId: row.company_id || row.user_id,
     month: row.month,
     year: row.year,
     status: row.status,
@@ -67,17 +67,16 @@ interface PayrollStore {
   updateCompany: (data: { name?: string; registrationNumber?: string; address?: string }) => Promise<void>;
   updateStatutoryConfig: (customRates: Partial<StatutoryConfig> | null) => Promise<void>;
 
-  // Async DB operations
-  fetchAll: () => Promise<void>;
-  addEmployee: (emp: Omit<Employee, "id" | "companyId" | "createdAt">) => Promise<void>;
+  fetchAll: (companyId?: string | null) => Promise<void>;
+  addEmployee: (emp: Omit<Employee, "id" | "companyId" | "createdAt">, companyId: string) => Promise<void>;
   updateEmployee: (id: string, emp: Partial<Employee>) => Promise<void>;
   deleteEmployee: (id: string) => Promise<void>;
-  resetEmployees: () => Promise<void>;
+  resetEmployees: (companyId: string) => Promise<void>;
 
-  createPayrollRun: (month: number, year: number) => Promise<string | null>;
+  createPayrollRun: (month: number, year: number, companyId: string) => Promise<string | null>;
   finalizePayrollRun: (id: string) => Promise<void>;
   getPayslipsForRun: (runId: string) => Payslip[];
-  generatePayslipForEmployee: (employeeId: string, month: number, year: number) => Promise<Payslip | null>;
+  generatePayslipForEmployee: (employeeId: string, month: number, year: number, companyId: string) => Promise<Payslip | null>;
 }
 
 export const usePayrollStore = create<PayrollStore>((set, get) => ({
@@ -127,16 +126,27 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     }
   },
 
-  fetchAll: async () => {
+  fetchAll: async (companyId?: string | null) => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
 
     set({ loading: true });
 
+    // Build queries with optional company filter
+    let empQuery = supabase.from("employees").select("*").order("created_at");
+    let runQuery = supabase.from("payroll_runs").select("*").order("created_at");
+    let psQuery = supabase.from("payslips").select("*").order("created_at");
+
+    if (companyId) {
+      empQuery = empQuery.eq("company_id", companyId);
+      runQuery = runQuery.eq("company_id", companyId);
+      psQuery = psQuery.eq("company_id", companyId);
+    }
+
     const [empRes, runRes, psRes, profileRes] = await Promise.all([
-      supabase.from("employees").select("*").order("created_at"),
-      supabase.from("payroll_runs").select("*").order("created_at"),
-      supabase.from("payslips").select("*").order("created_at"),
+      empQuery,
+      runQuery,
+      psQuery,
       supabase.from("profiles").select("*").eq("id", user.id).single(),
     ]);
 
@@ -164,12 +174,13 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     });
   },
 
-  addEmployee: async (emp) => {
+  addEmployee: async (emp, companyId) => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
 
     const { data, error } = await supabase.from("employees").insert({
       user_id: user.id,
+      company_id: companyId,
       name: emp.name,
       email: emp.email || null,
       ic_number: emp.icNumber,
@@ -224,40 +235,39 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     }
   },
 
-  resetEmployees: async () => {
+  resetEmployees: async (companyId) => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
 
-    // Delete in order: payslips -> payroll_runs -> employees
-    await supabase.from("payslips").delete().eq("user_id", user.id);
-    await supabase.from("payroll_runs").delete().eq("user_id", user.id);
-    await supabase.from("employees").delete().eq("user_id", user.id);
+    // Delete by company_id
+    await supabase.from("payslips").delete().eq("company_id", companyId);
+    await supabase.from("payroll_runs").delete().eq("company_id", companyId);
+    await supabase.from("employees").delete().eq("company_id", companyId);
 
     set({ employees: [], payslips: [], payrollRuns: [] });
   },
 
-  createPayrollRun: async (month, year) => {
+  createPayrollRun: async (month, year, companyId) => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return null;
 
     const { employees, statutoryConfig } = get();
     const activeEmployees = employees.filter((e) => e.status === "ACTIVE");
 
-    // Create payroll run
     const { data: runData, error: runError } = await supabase
       .from("payroll_runs")
-      .insert({ user_id: user.id, month, year, status: "DRAFT" })
+      .insert({ user_id: user.id, company_id: companyId, month, year, status: "DRAFT" } as any)
       .select()
       .single();
 
     if (runError || !runData) return null;
     const newRun = dbToPayrollRun(runData);
 
-    // Calculate and insert payslips
     const payslipInserts = activeEmployees.map((emp) => {
       const result = calculatePayroll({ employee: emp }, statutoryConfig, socsoTable);
       return {
         user_id: user.id,
+        company_id: companyId,
         payroll_run_id: newRun.id,
         employee_id: emp.id,
         earnings: result.earnings as any,
@@ -301,7 +311,7 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     return get().payslips.filter((p) => p.payrollRunId === runId);
   },
 
-  generatePayslipForEmployee: async (employeeId, month, year) => {
+  generatePayslipForEmployee: async (employeeId, month, year, companyId) => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return null;
 
@@ -309,12 +319,11 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     const emp = employees.find((e) => e.id === employeeId);
     if (!emp) return null;
 
-    // Find or create a run for this month/year
     let run = payrollRuns.find((r) => r.month === month && r.year === year);
     if (!run) {
       const { data: runData, error } = await supabase
         .from("payroll_runs")
-        .insert({ user_id: user.id, month, year, status: "DRAFT" })
+        .insert({ user_id: user.id, company_id: companyId, month, year, status: "DRAFT" } as any)
         .select()
         .single();
       if (error || !runData) return null;
@@ -322,13 +331,13 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
       set((s) => ({ payrollRuns: [...s.payrollRuns, run!] }));
     }
 
-    // Check if payslip already exists
     const existing = payslips.find((p) => p.payrollRunId === run!.id && p.employeeId === employeeId);
     if (existing) return existing;
 
     const result = calculatePayroll({ employee: emp }, statutoryConfig, socsoTable);
     const { data: psData, error: psError } = await supabase.from("payslips").insert({
       user_id: user.id,
+      company_id: companyId,
       payroll_run_id: run.id,
       employee_id: emp.id,
       earnings: result.earnings as any,

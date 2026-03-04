@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/AppLayout";
+import { useAuth } from "@/contexts/AuthContext";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +27,7 @@ const emptyCustomItem = (): CustomPayItem => ({
 
 const Employees = () => {
   const { employees, addEmployee, updateEmployee, deleteEmployee, generatePayslipForEmployee, fetchAll, initialized, loading } = usePayrollStore();
+  const { activeCompanyId } = useAuth();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -38,8 +40,8 @@ const Employees = () => {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!initialized) fetchAll();
-  }, [initialized, fetchAll]);
+    fetchAll(activeCompanyId);
+  }, [activeCompanyId, fetchAll]);
 
   const filtered = employees.filter(
     (e) =>
@@ -92,7 +94,7 @@ const Employees = () => {
       await updateEmployee(editingEmployee.id, data);
       toast.success("Employee updated");
     } else {
-      await addEmployee(data);
+      await addEmployee(data, activeCompanyId!);
       toast.success("Employee added");
     }
     setSaving(false);
@@ -115,7 +117,7 @@ const Employees = () => {
   const handleGeneratePayslip = async () => {
     if (!payslipTarget) return;
     setSaving(true);
-    const ps = await generatePayslipForEmployee(payslipTarget.id, payslipMonth, payslipYear);
+    const ps = await generatePayslipForEmployee(payslipTarget.id, payslipMonth, payslipYear, activeCompanyId!);
     setSaving(false);
     if (ps) {
       toast.success(`Payslip generated for ${payslipTarget.name}`);

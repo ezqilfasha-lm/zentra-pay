@@ -1,9 +1,10 @@
-import { LayoutDashboard, Users, Calculator, FileText, Settings, LogOut, ShieldCheck } from "lucide-react";
+import { LayoutDashboard, Users, Calculator, FileText, Settings, LogOut, ShieldCheck, Building2 } from "lucide-react";
 import zentraPayLogo from "@/assets/zentrapay-logo.png";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { useAuth } from "@/contexts/AuthContext";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Sidebar,
   SidebarContent,
@@ -32,16 +33,22 @@ export function AppSidebar() {
   const location = useLocation();
   const currentPath = location.pathname;
   const { companyName } = usePayrollStore();
-  const { user, role, modulePermissions, signOut } = useAuth();
+  const { user, role, modulePermissions, signOut, isSuperAdmin, activeCompanyId, setActiveCompanyId, companies } = useAuth();
+  const { fetchAll } = usePayrollStore();
 
-  const isAdmin = role === "admin";
+  const isAdminOrSuper = role === "admin" || role === "super_admin";
 
-  // Filter items based on module permissions (admins see everything)
   const mainItems = allItems.filter((item) => {
-    if (!item.module) return true; // Dashboard always visible
-    if (isAdmin) return true;
+    if (!item.module) return true;
+    if (isAdminOrSuper) return true;
     return modulePermissions[item.module];
   });
+
+  const handleCompanySwitch = (companyId: string) => {
+    setActiveCompanyId(companyId);
+    // Re-fetch data for the new company
+    fetchAll(companyId);
+  };
 
   return (
     <Sidebar collapsible="icon">
@@ -55,6 +62,21 @@ export function AppSidebar() {
             </div>
           )}
         </div>
+        {/* Company Switcher for Super Admin */}
+        {!collapsed && isSuperAdmin && companies.length > 0 && (
+          <div className="mt-3">
+            <Select value={activeCompanyId || ""} onValueChange={handleCompanySwitch}>
+              <SelectTrigger className="h-8 text-xs bg-sidebar-accent/50 border-sidebar-border">
+                <SelectValue placeholder="Select company" />
+              </SelectTrigger>
+              <SelectContent>
+                {companies.map((c) => (
+                  <SelectItem key={c.id} value={c.id} className="text-xs">{c.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
       </SidebarHeader>
 
       <SidebarContent>
@@ -86,13 +108,27 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        {isAdmin && (
+        {isAdminOrSuper && (
           <SidebarGroup>
             <SidebarGroupLabel className="text-sidebar-foreground/40 text-[10px] uppercase tracking-[0.15em]">
               {!collapsed && "Admin"}
             </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
+                {isSuperAdmin && (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={currentPath === "/companies"}>
+                      <NavLink
+                        to="/companies"
+                        className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+                        activeClassName="bg-sidebar-accent text-sidebar-foreground font-medium"
+                      >
+                        <Building2 className="h-4 w-4 shrink-0" />
+                        {!collapsed && <span>Companies</span>}
+                      </NavLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
                 <SidebarMenuItem>
                   <SidebarMenuButton asChild isActive={currentPath === "/user-management"}>
                     <NavLink
@@ -117,7 +153,7 @@ export function AppSidebar() {
             <div className="rounded-lg bg-sidebar-accent/50 px-3 py-2.5">
               <p className="text-[10px] text-sidebar-foreground/40 uppercase tracking-wider">Logged in as</p>
               <p className="text-xs font-medium text-sidebar-foreground mt-0.5 truncate">{user?.email}</p>
-              <p className="text-[10px] text-sidebar-foreground/50 capitalize">{role}</p>
+              <p className="text-[10px] text-sidebar-foreground/50 capitalize">{role === "super_admin" ? "Super Admin" : role}</p>
             </div>
             <button
               onClick={signOut}

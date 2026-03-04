@@ -9,12 +9,12 @@ import { Badge } from "@/components/ui/badge";
 
 const Dashboard = () => {
   const { employees, payrollRuns, payslips, companyName, fetchAll, initialized, loading } = usePayrollStore();
-  const { user } = useAuth();
+  const { user, activeCompanyId } = useAuth();
   const [profileName, setProfileName] = useState<string>("");
 
   useEffect(() => {
-    if (!initialized) fetchAll();
-  }, [initialized, fetchAll]);
+    fetchAll(activeCompanyId);
+  }, [activeCompanyId, fetchAll]);
 
   useEffect(() => {
     if (user) {

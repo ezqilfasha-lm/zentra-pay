@@ -75,9 +75,9 @@ export function calculatePayroll(
   const grossPay = baseGross + statutoryCustomEarnings + nonStatutoryCustomEarnings;
 
   // EPF Calculation (on statutory gross)
-  const epfEmployee = Math.round(statutoryGross * config.epfEmployeeRate * 100) / 100;
-  const epfEmployerRate = statutoryGross <= 5000 ? config.epfEmployerRate : config.epfEmployerRateAbove5k;
-  const epfEmployer = Math.round(statutoryGross * epfEmployerRate * 100) / 100;
+  const epfEmployee = Math.round(earnings.basicSalary * config.epfEmployeeRate * 100) / 100;
+  const epfEmployerRate = earnings.basicSalary <= 5000 ? config.epfEmployerRate : config.epfEmployerRateAbove5k;
+  const epfEmployer = Math.round(earnings.basicSalary * epfEmployerRate * 100) / 100;
 
   // SOCSO Calculation (wage band lookup on statutory gross)
   const socsoResult = calculateSocso(statutoryGross, socsoTable);

@@ -2,7 +2,8 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { AppLayout } from "@/components/AppLayout";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
+import { auth, db } from "@/integrations/supabase/client";
+import { getDoc, doc, collection, getDocs, query, where, orderBy } from "firebase/firestore";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -81,7 +82,7 @@ const Settings = () => {
     pcbEnabled: statutoryConfig.pcbEnabled,
   });
 
-  // Fetch company data from companies table based on activeCompanyId
+  // Fetch company data from companies collection based on activeCompanyId
   useEffect(() => {
     let cancelled = false;
     setCompanyLoading(true);
@@ -92,25 +93,31 @@ const Settings = () => {
       return;
     }
 
-    supabase
-      .from("companies")
-      .select("name, registration_number, address")
-      .eq("id", activeCompanyId)
-      .single()
-      .then(({ data, error }) => {
-        if (cancelled) return;
-        if (data && !error) {
+    const fetchCompany = async () => {
+      try {
+        const { db } = await import("@/integrations/supabase/client");
+        const { getDoc, doc } = await import("firebase/firestore");
+        const compDoc = await getDoc(doc(db, "companies", activeCompanyId));
+        
+        if (!cancelled && compDoc.exists()) {
+          const data = compDoc.data();
           setCompany({
             name: data.name || "",
             registrationNumber: data.registration_number || "",
             address: data.address || "",
           });
-        } else {
+        } else if (!cancelled) {
           setCompany({ name: "", registrationNumber: "", address: "" });
         }
-        setCompanyLoading(false);
-      });
+      } catch (error) {
+        console.error("Error fetching company:", error);
+        if (!cancelled) setCompany({ name: "", registrationNumber: "", address: "" });
+      } finally {
+        if (!cancelled) setCompanyLoading(false);
+      }
+    };
 
+    fetchCompany();
     return () => {
       cancelled = true;
     };
@@ -129,28 +136,34 @@ const Settings = () => {
 
   useEffect(() => {
     if (user) {
-      supabase
-        .from("profiles")
-        .select("name")
-        .eq("id", user.id)
-        .single()
-        .then(({ data }) => {
-          setProfileName(data?.name || "");
-          setProfileLoading(false);
-        });
+      const fetchProfile = async () => {
+        try {
+          const profileDoc = await getDoc(doc(db, "profiles", user.uid));
+          if (profileDoc.exists()) {
+            setProfileName(profileDoc.data()?.name || "");
+          }
+        } catch (error) {
+          console.error("Error fetching profile:", error);
+        }
+        setProfileLoading(false);
+      };
+
+      fetchProfile();
       fetchBackups();
     }
   }, [user]);
 
   const fetchBackups = async () => {
     setBackupsLoading(true);
-    const { data, error } = await supabase
-      .from("backups")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(20);
-    if (!error && data) {
-      setBackups(data as Backup[]);
+    try {
+      const q = query(collection(db, "backups"), orderBy("created_at", "desc"));
+      const snapshot = await getDocs(q);
+      const backupsList: Backup[] = snapshot.docs
+        .slice(0, 20)
+        .map((d) => ({ id: d.id, ...d.data() } as Backup));
+      setBackups(backupsList);
+    } catch (error) {
+      console.error("Error fetching backups:", error);
     }
     setBackupsLoading(false);
   };
@@ -158,10 +171,25 @@ const Settings = () => {
   const generateBackup = async () => {
     setGeneratingBackup(true);
     try {
-      const { data, error } = await supabase.functions.invoke("generate-backup", {
-        body: { format: backupFormat },
+      // NOTE: Update this to your Firebase Cloud Function URL
+      const cloudFunctionURL = `${import.meta.env.VITE_FIREBASE_FUNCTIONS_URL || "https://us-central1-zentrapay-danial-acc.cloudfunctions.net"}/generate-backup`;
+      const token = await auth.currentUser?.getIdToken();
+      
+      const response = await fetch(cloudFunctionURL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ format: backupFormat }),
       });
-      if (error) throw error;
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to generate backup");
+      }
+
+      const data = await response.json();
       toast.success(`Backup created: ${data.file_name}`);
       await fetchBackups();
     } catch (err: any) {

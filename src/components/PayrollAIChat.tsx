@@ -4,9 +4,10 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import ReactMarkdown from "react-markdown";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/integrations/supabase/client";
 
-const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/payroll-chat`;
+// NOTE: Update this to your Firebase Cloud Functions URL
+const CHAT_URL = `${import.meta.env.VITE_FIREBASE_FUNCTIONS_URL || "https://us-central1-zentrapay-danial-acc.cloudfunctions.net"}/payroll-chat`;
 
 type Msg = { role: "user" | "assistant"; content: string };
 
@@ -28,55 +29,59 @@ async function streamChat({
   onDone: () => void;
   onError: (msg: string) => void;
 }) {
-  const { data: { session } } = await supabase.auth.getSession();
-  const resp = await fetch(CHAT_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${session?.access_token || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-    },
-    body: JSON.stringify({ messages }),
-  });
+  try {
+    const token = await auth.currentUser?.getIdToken();
+    const resp = await fetch(CHAT_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ messages }),
+    });
 
-  if (!resp.ok) {
-    const data = await resp.json().catch(() => ({}));
-    onError(data.error || "Failed to get response");
-    return;
-  }
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      onError(data.error || "Failed to get response");
+      return;
+    }
 
-  if (!resp.body) {
-    onError("No response stream");
-    return;
-  }
+    if (!resp.body) {
+      onError("No response stream");
+      return;
+    }
 
-  const reader = resp.body.getReader();
-  const decoder = new TextDecoder();
-  let buf = "";
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += decoder.decode(value, { stream: true });
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
 
-    let idx: number;
-    while ((idx = buf.indexOf("\n")) !== -1) {
-      let line = buf.slice(0, idx);
-      buf = buf.slice(idx + 1);
-      if (line.endsWith("\r")) line = line.slice(0, -1);
-      if (!line.startsWith("data: ")) continue;
-      const json = line.slice(6).trim();
-      if (json === "[DONE]") { onDone(); return; }
-      try {
-        const p = JSON.parse(json);
-        const c = p.choices?.[0]?.delta?.content;
-        if (c) onDelta(c);
-      } catch {
-        buf = line + "\n" + buf;
-        break;
+      let idx: number;
+      while ((idx = buf.indexOf("\n")) !== -1) {
+        let line = buf.slice(0, idx);
+        buf = buf.slice(idx + 1);
+        if (line.endsWith("\r")) line = line.slice(0, -1);
+        if (!line.startsWith("data: ")) continue;
+        const json = line.slice(6).trim();
+        if (json === "[DONE]") { onDone(); return; }
+        try {
+          const p = JSON.parse(json);
+          const c = p.choices?.[0]?.delta?.content;
+          if (c) onDelta(c);
+        } catch {
+          buf = line + "\n" + buf;
+          break;
+        }
       }
     }
+    onDone();
+  } catch (error: any) {
+    onError(error.message || "Failed to connect to chat service");
   }
-  onDone();
 }
 
 export function PayrollAIChat() {

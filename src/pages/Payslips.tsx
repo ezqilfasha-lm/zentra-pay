@@ -11,15 +11,18 @@ import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/integrations/supabase/client";
+import { getDoc, doc } from "firebase/firestore";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+// Firebase Storage URL structure for public access
+// Update this based on your Firebase Storage bucket name
+const FIREBASE_STORAGE_BUCKET = "zentrapay-danial-acc.firebasestorage.app";
 
 function getPublicPdfUrl(payslipId: string) {
-  return `${SUPABASE_URL}/storage/v1/object/public/payslips/${payslipId}.pdf`;
+  return `https://firebasestorage.googleapis.com/v0/b/${FIREBASE_STORAGE_BUCKET}/o/payslips%2F${payslipId}.pdf?alt=media`;
 }
 
 const Payslips = () => {
@@ -46,24 +49,34 @@ const Payslips = () => {
     setSelectedPayslip(null);
   }, [activeCompanyId, fetchAll]);
 
-  // Fetch company details from companies table, tenant-aware
+  // Fetch company details from companies collection, tenant-aware
   useEffect(() => {
     let cancelled = false;
-    if (!activeCompanyId) { setCompanyName(""); setCompanyRegistration(""); setCompanyAddress(""); return; }
-    supabase
-      .from("companies")
-      .select("name, registration_number, address")
-      .eq("id", activeCompanyId)
-      .single()
-      .then(({ data }) => {
-        if (!cancelled) {
-          setCompanyName(data?.name || "");
-          setCompanyRegistration(data?.registration_number || "");
-          setCompanyAddress(data?.address || "");
+    if (!activeCompanyId) { 
+      setCompanyName(""); 
+      setCompanyRegistration(""); 
+      setCompanyAddress(""); 
+      return; 
+    }
+
+    const fetchCompany = async () => {
+      try {
+        const companyDoc = await getDoc(doc(db, "companies", activeCompanyId));
+        if (!cancelled && companyDoc.exists()) {
+          const data = companyDoc.data();
+          setCompanyName(data.name || "");
+          setCompanyRegistration(data.registration_number || "");
+          setCompanyAddress(data.address || "");
         }
-      });
+      } catch (error) {
+        console.error("Error fetching company:", error);
+      }
+    };
+
+    fetchCompany();
     return () => { cancelled = true; };
   }, [activeCompanyId]);
+
   useEffect(() => {
     if (initialized && payrollRuns.length > 0 && !selectedRun) {
       const defaultRun = searchParams.get("run") || payrollRuns[payrollRuns.length - 1]?.id || "";
@@ -173,8 +186,19 @@ const Payslips = () => {
     try {
       await ensurePdfUploaded();
       const pdfUrl = getPublicPdfUrl(selectedPayslip.id);
-      const { data, error } = await supabase.functions.invoke("send-payslip-email", {
-        body: {
+      
+      // NOTE: Update this to your Firebase Cloud Function URL
+      const cloudFunctionURL = `${import.meta.env.VITE_FIREBASE_FUNCTIONS_URL || "https://us-central1-zentrapay-danial-acc.cloudfunctions.net"}/send-payslip-email`;
+      const { auth } = await import("@/integrations/supabase/client");
+      const token = await auth.currentUser?.getIdToken();
+      
+      const response = await fetch(cloudFunctionURL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
           employeeName: selectedPayslip.employee?.name,
           employeeEmail: emailAddress,
           companyName,
@@ -182,9 +206,13 @@ const Payslips = () => {
           payslipYear: run?.year,
           pdfUrl,
           netPay: selectedPayslip.netPay,
-        },
+        }),
       });
-      if (error) throw error;
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to send email");
+      }
       if (data?.error) throw new Error(data.error);
       toast.dismiss();
       toast.success(`Payslip emailed to ${emailAddress}`);

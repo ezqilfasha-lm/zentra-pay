@@ -3,7 +3,8 @@ import { StatCard } from "@/components/StatCard";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/integrations/supabase/client";
+import { doc, getDoc, collection, getDocs, query, where } from "firebase/firestore";
 import { Users, DollarSign, Building2, TrendingUp, Clock, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -17,7 +18,7 @@ const Dashboard = () => {
     fetchAll(activeCompanyId);
   }, [activeCompanyId, fetchAll]);
 
-  // Fetch company name from companies table, tenant-aware
+  // Fetch company name from companies collection, tenant-aware
   useEffect(() => {
     let cancelled = false;
 
@@ -26,30 +27,36 @@ const Dashboard = () => {
       return;
     }
 
-    supabase
-      .from("companies")
-      .select("name")
-      .eq("id", activeCompanyId)
-      .single()
-      .then(({ data }) => {
-        if (!cancelled) {
-          setCompanyDisplayName(data?.name || "");
+    const fetchCompanyName = async () => {
+      try {
+        const companyDoc = await getDoc(doc(db, "companies", activeCompanyId));
+        if (!cancelled && companyDoc.exists()) {
+          setCompanyDisplayName(companyDoc.data()?.name || "");
         }
-      });
+      } catch (error) {
+        console.error("Error fetching company:", error);
+      }
+    };
 
+    fetchCompanyName();
     return () => { cancelled = true; };
   }, [activeCompanyId]);
 
   useEffect(() => {
     if (user) {
-      supabase
-        .from("profiles")
-        .select("name")
-        .eq("id", user.id)
-        .single()
-        .then(({ data }) => {
-          setProfileName(data?.name || user.email?.split("@")[0] || "User");
-        });
+      const fetchProfileName = async () => {
+        try {
+          const profileDoc = await getDoc(doc(db, "profiles", user.uid));
+          if (profileDoc.exists()) {
+            setProfileName(profileDoc.data()?.name || user.email?.split("@")[0] || "User");
+          }
+        } catch (error) {
+          console.error("Error fetching profile:", error);
+          setProfileName(user.email?.split("@")[0] || "User");
+        }
+      };
+
+      fetchProfileName();
     }
   }, [user]);
 

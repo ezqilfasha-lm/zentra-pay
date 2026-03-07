@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/AppLayout";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -17,6 +17,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  collection,
+  getDocs,
+  doc,
+  updateDoc,
+  setDoc,
+  query,
+  where,
+} from "firebase/firestore";
 
 const MODULES = ["employees", "payroll", "payslips", "settings"] as const;
 type Module = (typeof MODULES)[number];
@@ -53,43 +62,43 @@ export default function UserManagement() {
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      // Get profiles — scoped by company for non-super-admins
-      let profileQuery = supabase.from("profiles").select("id, name, email, company_id");
+      // Get profiles
+      const profilesSnap = await getDocs(collection(db, "profiles"));
+      let profiles = profilesSnap.docs.map((d) => ({
+        id: d.id,
+        ...d.data(),
+      } as any));
+      
+      // Filter by company if needed
       if (!isSuperAdmin && activeCompanyId) {
-        profileQuery = profileQuery.eq("company_id", activeCompanyId);
+        profiles = profiles.filter((p) => p.company_id === activeCompanyId);
       }
-      const { data: profiles, error: profilesError } = await profileQuery;
-      if (profilesError) throw profilesError;
 
-      const { data: roles, error: rolesError } = await supabase
-        .from("user_roles")
-        .select("user_id, role");
-      if (rolesError) throw rolesError;
+      // Get user roles
+      const rolesSnap = await getDocs(collection(db, "user_roles"));
+      const roleMap = new Map(rolesSnap.docs.map((d) => [d.id, d.data().role]));
 
-      const { data: permissions, error: permError } = await supabase
-        .from("module_permissions")
-        .select("user_id, module, has_access");
-      if (permError) throw permError;
-
-      const roleMap = new Map(roles?.map((r) => [r.user_id, r.role]) ?? []);
+      // Get module permissions
+      const permissionsSnap = await getDocs(collection(db, "module_permissions"));
       const permMap = new Map<string, Record<Module, boolean>>();
 
-      permissions?.forEach((p) => {
-        if (!permMap.has(p.user_id)) {
-          permMap.set(p.user_id, { employees: true, payroll: true, payslips: true, settings: true });
+      permissionsSnap.docs.forEach((d) => {
+        const data = d.data();
+        if (!permMap.has(data.user_id)) {
+          permMap.set(data.user_id, { employees: true, payroll: true, payslips: true, settings: true });
         }
-        const userPerms = permMap.get(p.user_id)!;
-        if (MODULES.includes(p.module as Module)) {
-          userPerms[p.module as Module] = p.has_access;
+        const userPerms = permMap.get(data.user_id)!;
+        if (MODULES.includes(data.module as Module)) {
+          userPerms[data.module as Module] = data.has_access;
         }
       });
 
-      const userList: UserWithPermissions[] = (profiles ?? [])
-        .filter((p) => p.id !== user?.id)
+      const userList: UserWithPermissions[] = profiles
+        .filter((p) => p.id !== user?.uid)
         .filter((p) => {
           // Super admin viewing: show users of the active company (or all if none selected)
           if (isSuperAdmin && activeCompanyId) {
-            return (p as any).company_id === activeCompanyId;
+            return p.company_id === activeCompanyId;
           }
           return true;
         })
@@ -98,7 +107,7 @@ export default function UserManagement() {
           email: p.email,
           name: p.name,
           role: roleMap.get(p.id) ?? "user",
-          companyId: (p as any).company_id,
+          companyId: p.company_id,
           permissions: permMap.get(p.id) ?? {
             employees: true,
             payroll: true,
@@ -145,28 +154,20 @@ export default function UserManagement() {
     try {
       for (const u of users) {
         // Save role
-        await supabase
-          .from("user_roles")
-          .update({ role: u.role as any })
-          .eq("user_id", u.id);
+        await setDoc(doc(db, "user_roles", u.id), { role: u.role }, { merge: true });
 
         // Save company assignment
         if (isSuperAdmin && u.companyId) {
-          await supabase
-            .from("profiles")
-            .update({ company_id: u.companyId } as any)
-            .eq("id", u.id);
+          await updateDoc(doc(db, "profiles", u.id), { company_id: u.companyId });
         }
 
         // Save module permissions
         for (const mod of MODULES) {
-          const { error } = await supabase
-            .from("module_permissions")
-            .upsert(
-              { user_id: u.id, module: mod, has_access: u.permissions[mod] },
-              { onConflict: "user_id,module" }
-            );
-          if (error) throw error;
+          await setDoc(
+            doc(db, "module_permissions", `${u.id}_${mod}`),
+            { user_id: u.id, module: mod, has_access: u.permissions[mod] },
+            { merge: true }
+          );
         }
       }
       toast.success("User settings saved successfully");

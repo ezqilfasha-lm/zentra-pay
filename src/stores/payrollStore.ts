@@ -2,54 +2,67 @@ import { create } from "zustand";
 import type { Employee, PayrollRun, Payslip, StatutoryConfig, CustomPayItem } from "@/domain/types";
 import { defaultStatutoryConfig, socsoTable } from "@/domain/seedData";
 import { calculatePayroll } from "@/domain/payrollEngine";
-import { supabase } from "@/integrations/supabase/client";
+import { auth, db } from "@/integrations/supabase/client";
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  writeBatch,
+  query,
+  where,
+  orderBy,
+} from "firebase/firestore";
 
-// DB row <-> domain mappers
-function dbToEmployee(row: any): Employee {
+// DB doc <-> domain mappers
+function dbToEmployee(id: string, data: any): Employee {
   return {
-    id: row.id,
-    companyId: row.company_id || row.user_id,
-    name: row.name,
-    email: row.email || undefined,
-    icNumber: row.ic_number,
-    position: row.position,
-    taxNumber: row.tax_number,
-    epfNumber: row.epf_number,
-    socsoNumber: row.socso_number,
-    eisNumber: row.eis_number,
-    basicSalary: Number(row.basic_salary),
-    allowances: Number(row.allowances),
-    dateJoined: row.date_joined || "",
-    status: row.status,
-    customPayItems: row.custom_pay_items as CustomPayItem[] | undefined,
-    createdAt: row.created_at,
+    id,
+    companyId: data.company_id || data.user_id,
+    name: data.name,
+    email: data.email || undefined,
+    icNumber: data.ic_number,
+    position: data.position,
+    taxNumber: data.tax_number,
+    epfNumber: data.epf_number,
+    socsoNumber: data.socso_number,
+    eisNumber: data.eis_number,
+    basicSalary: Number(data.basic_salary),
+    allowances: Number(data.allowances),
+    dateJoined: data.date_joined || "",
+    status: data.status,
+    customPayItems: data.custom_pay_items as CustomPayItem[] | undefined,
+    createdAt: data.created_at,
   };
 }
 
-function dbToPayrollRun(row: any): PayrollRun {
+function dbToPayrollRun(id: string, data: any): PayrollRun {
   return {
-    id: row.id,
-    companyId: row.company_id || row.user_id,
-    month: row.month,
-    year: row.year,
-    status: row.status,
-    createdAt: row.created_at,
+    id,
+    companyId: data.company_id || data.user_id,
+    month: data.month,
+    year: data.year,
+    status: data.status,
+    createdAt: data.created_at,
   };
 }
 
-function dbToPayslip(row: any, employee?: Employee): Payslip {
+function dbToPayslip(id: string, data: any, employee?: Employee): Payslip {
   return {
-    id: row.id,
-    payrollRunId: row.payroll_run_id,
-    employeeId: row.employee_id,
+    id,
+    payrollRunId: data.payroll_run_id,
+    employeeId: data.employee_id,
     employee,
-    earnings: row.earnings,
-    deductions: row.deductions,
-    employerContributions: row.employer_contributions,
-    grossPay: Number(row.gross_pay),
-    totalDeductions: Number(row.total_deductions),
-    netPay: Number(row.net_pay),
-    createdAt: row.created_at,
+    earnings: data.earnings,
+    deductions: data.deductions,
+    employerContributions: data.employer_contributions,
+    grossPay: Number(data.gross_pay),
+    totalDeductions: Number(data.total_deductions),
+    netPay: Number(data.net_pay),
+    createdAt: data.created_at,
   };
 }
 
@@ -91,7 +104,7 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
   initialized: false,
 
   updateCompany: async (data) => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = auth.currentUser;
     if (!user) return;
 
     const updates: any = {};
@@ -99,106 +112,122 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     if (data.registrationNumber !== undefined) updates.company_registration = data.registrationNumber;
     if (data.address !== undefined) updates.company_address = data.address;
 
-    const { error } = await supabase.from("profiles").update(updates as any).eq("id", user.id);
-    if (!error) {
+    try {
+      await updateDoc(doc(db, "profiles", user.uid), updates);
       set((s) => ({
         companyName: data.name ?? s.companyName,
         companyRegistration: data.registrationNumber ?? s.companyRegistration,
         companyAddress: data.address ?? s.companyAddress,
       }));
+    } catch (error) {
+      console.error("Error updating company:", error);
     }
   },
 
   updateStatutoryConfig: async (customRates) => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = auth.currentUser;
     if (!user) return;
 
-    const { error } = await supabase.from("profiles").update({
-      custom_statutory_rates: customRates as any,
-    } as any).eq("id", user.id);
+    try {
+      await updateDoc(doc(db, "profiles", user.uid), {
+        custom_statutory_rates: customRates || null,
+      });
 
-    if (!error) {
       if (customRates) {
         set({ statutoryConfig: { ...defaultStatutoryConfig, ...customRates } });
       } else {
         set({ statutoryConfig: defaultStatutoryConfig });
       }
+    } catch (error) {
+      console.error("Error updating statutory config:", error);
     }
   },
 
   fetchAll: async (companyId?: string | null) => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = auth.currentUser;
     if (!user) return;
 
     set({ loading: true });
 
-    // Build queries with optional company filter
-    let empQuery = supabase.from("employees").select("*").order("created_at");
-    let runQuery = supabase.from("payroll_runs").select("*").order("created_at");
-    let psQuery = supabase.from("payslips").select("*").order("created_at");
+    try {
+      // Build queries with optional company filter
+      let empQuery = query(collection(db, "employees"), orderBy("created_at"));
+      let runQuery = query(collection(db, "payroll_runs"), orderBy("created_at"));
+      let psQuery = query(collection(db, "payslips"), orderBy("created_at"));
 
-    if (companyId) {
-      empQuery = empQuery.eq("company_id", companyId);
-      runQuery = runQuery.eq("company_id", companyId);
-      psQuery = psQuery.eq("company_id", companyId);
+      if (companyId) {
+        empQuery = query(collection(db, "employees"), where("company_id", "==", companyId), orderBy("created_at"));
+        runQuery = query(collection(db, "payroll_runs"), where("company_id", "==", companyId), orderBy("created_at"));
+        psQuery = query(collection(db, "payslips"), where("company_id", "==", companyId), orderBy("created_at"));
+      }
+
+      const [empSnap, runSnap, psSnap, profileSnap] = await Promise.all([
+        getDocs(empQuery),
+        getDocs(runQuery),
+        getDocs(psQuery),
+        getDoc(doc(db, "profiles", user.uid)),
+      ]);
+
+      const employees = empSnap.docs.map((d) => dbToEmployee(d.id, d.data()));
+      const payrollRuns = runSnap.docs.map((d) => dbToPayrollRun(d.id, d.data()));
+
+      const empMap = new Map(employees.map((e) => [e.id, e]));
+      const payslips = psSnap.docs.map((d) => dbToPayslip(d.id, d.data(), empMap.get(d.data().employee_id)));
+
+      const profile = profileSnap.data() as any;
+      const customRates = profile?.custom_statutory_rates;
+      const statutoryConfig = customRates
+        ? { ...defaultStatutoryConfig, ...customRates }
+        : defaultStatutoryConfig;
+
+      set({
+        employees,
+        payrollRuns,
+        payslips,
+        companyName: profile?.company_name || "My Company",
+        companyRegistration: profile?.company_registration || "",
+        companyAddress: profile?.company_address || "",
+        statutoryConfig,
+        loading: false,
+        initialized: true,
+      });
+    } catch (error) {
+      console.error("Error fetching data:", error);
+      set({ loading: false, initialized: true });
     }
-
-    const [empRes, runRes, psRes, profileRes] = await Promise.all([
-      empQuery,
-      runQuery,
-      psQuery,
-      supabase.from("profiles").select("*").eq("id", user.id).single(),
-    ]);
-
-    const employees = (empRes.data || []).map(dbToEmployee);
-    const payrollRuns = (runRes.data || []).map(dbToPayrollRun);
-
-    const empMap = new Map(employees.map((e) => [e.id, e]));
-    const payslips = (psRes.data || []).map((row: any) =>
-      dbToPayslip(row, empMap.get(row.employee_id))
-    );
-
-    const profile = profileRes.data as any;
-    const customRates = profile?.custom_statutory_rates;
-    const statutoryConfig = customRates
-      ? { ...defaultStatutoryConfig, ...customRates }
-      : defaultStatutoryConfig;
-
-    set({
-      employees, payrollRuns, payslips,
-      companyName: profile?.company_name || "My Company",
-      companyRegistration: profile?.company_registration || "",
-      companyAddress: profile?.company_address || "",
-      statutoryConfig,
-      loading: false, initialized: true,
-    });
   },
 
   addEmployee: async (emp, companyId) => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = auth.currentUser;
     if (!user) return;
 
-    const { data, error } = await supabase.from("employees").insert({
-      user_id: user.id,
-      company_id: companyId,
-      name: emp.name,
-      email: emp.email || null,
-      ic_number: emp.icNumber,
-      position: emp.position,
-      tax_number: emp.taxNumber,
-      epf_number: emp.epfNumber,
-      socso_number: emp.socsoNumber,
-      eis_number: emp.eisNumber,
-      basic_salary: emp.basicSalary,
-      allowances: emp.allowances,
-      date_joined: emp.dateJoined || null,
-      status: emp.status,
-      custom_pay_items: (emp.customPayItems || []) as any,
-    } as any).select().single();
+    try {
+      const employeeRef = await addDoc(collection(db, "employees"), {
+        user_id: user.uid,
+        company_id: companyId,
+        name: emp.name,
+        email: emp.email || null,
+        ic_number: emp.icNumber,
+        position: emp.position,
+        tax_number: emp.taxNumber,
+        epf_number: emp.epfNumber,
+        socso_number: emp.socsoNumber,
+        eis_number: emp.eisNumber,
+        basic_salary: emp.basicSalary,
+        allowances: emp.allowances,
+        date_joined: emp.dateJoined || null,
+        status: emp.status,
+        custom_pay_items: emp.customPayItems || [],
+        created_at: new Date().toISOString(),
+      });
 
-    if (!error && data) {
-      const newEmp = dbToEmployee(data);
-      set((s) => ({ employees: [...s.employees, newEmp] }));
+      const docSnap = await getDoc(employeeRef);
+      if (docSnap.exists()) {
+        const newEmp = dbToEmployee(docSnap.id, docSnap.data());
+        set((s) => ({ employees: [...s.employees, newEmp] }));
+      }
+    } catch (error) {
+      console.error("Error adding employee:", error);
     }
   },
 
@@ -218,92 +247,132 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     if (updates.status !== undefined) dbUpdates.status = updates.status;
     if (updates.customPayItems !== undefined) dbUpdates.custom_pay_items = updates.customPayItems;
 
-    const { data, error } = await supabase.from("employees").update(dbUpdates).eq("id", id).select().single();
+    try {
+      await updateDoc(doc(db, "employees", id), dbUpdates);
 
-    if (!error && data) {
-      const updated = dbToEmployee(data);
-      set((s) => ({
-        employees: s.employees.map((e) => (e.id === id ? updated : e)),
-      }));
+      const docSnap = await getDoc(doc(db, "employees", id));
+      if (docSnap.exists()) {
+        const updated = dbToEmployee(docSnap.id, docSnap.data());
+        set((s) => ({
+          employees: s.employees.map((e) => (e.id === id ? updated : e)),
+        }));
+      }
+    } catch (error) {
+      console.error("Error updating employee:", error);
     }
   },
 
   deleteEmployee: async (id) => {
-    const { error } = await supabase.from("employees").delete().eq("id", id);
-    if (!error) {
+    try {
+      await deleteDoc(doc(db, "employees", id));
       set((s) => ({ employees: s.employees.filter((e) => e.id !== id) }));
+    } catch (error) {
+      console.error("Error deleting employee:", error);
     }
   },
 
   resetEmployees: async (companyId) => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = auth.currentUser;
     if (!user) return;
 
-    // Delete by company_id
-    await supabase.from("payslips").delete().eq("company_id", companyId);
-    await supabase.from("payroll_runs").delete().eq("company_id", companyId);
-    await supabase.from("employees").delete().eq("company_id", companyId);
+    try {
+      const batch = writeBatch(db);
 
-    set({ employees: [], payslips: [], payrollRuns: [] });
+      // Delete payslips
+      const psQuery = query(collection(db, "payslips"), where("company_id", "==", companyId));
+      const psSnap = await getDocs(psQuery);
+      psSnap.docs.forEach((d) => batch.delete(d.ref));
+
+      // Delete payroll runs
+      const runQuery = query(collection(db, "payroll_runs"), where("company_id", "==", companyId));
+      const runSnap = await getDocs(runQuery);
+      runSnap.docs.forEach((d) => batch.delete(d.ref));
+
+      // Delete employees
+      const empQuery = query(collection(db, "employees"), where("company_id", "==", companyId));
+      const empSnap = await getDocs(empQuery);
+      empSnap.docs.forEach((d) => batch.delete(d.ref));
+
+      await batch.commit();
+      set({ employees: [], payslips: [], payrollRuns: [] });
+    } catch (error) {
+      console.error("Error resetting employees:", error);
+    }
   },
 
   createPayrollRun: async (month, year, companyId) => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = auth.currentUser;
     if (!user) return null;
 
-    const { employees, statutoryConfig } = get();
-    const activeEmployees = employees.filter((e) => e.status === "ACTIVE");
+    try {
+      const { employees, statutoryConfig } = get();
+      const activeEmployees = employees.filter((e) => e.status === "ACTIVE");
 
-    const { data: runData, error: runError } = await supabase
-      .from("payroll_runs")
-      .insert({ user_id: user.id, company_id: companyId, month, year, status: "DRAFT" } as any)
-      .select()
-      .single();
-
-    if (runError || !runData) return null;
-    const newRun = dbToPayrollRun(runData);
-
-    const payslipInserts = activeEmployees.map((emp) => {
-      const result = calculatePayroll({ employee: emp }, statutoryConfig, socsoTable);
-      return {
-        user_id: user.id,
+      const runRef = await addDoc(collection(db, "payroll_runs"), {
+        user_id: user.uid,
         company_id: companyId,
-        payroll_run_id: newRun.id,
-        employee_id: emp.id,
-        earnings: result.earnings as any,
-        deductions: result.deductions as any,
-        employer_contributions: result.employerContributions as any,
-        gross_pay: result.grossPay,
-        total_deductions: result.totalDeductions,
-        net_pay: result.netPay,
-      };
-    });
+        month,
+        year,
+        status: "DRAFT",
+        created_at: new Date().toISOString(),
+      });
 
-    const { data: psData } = await supabase.from("payslips").insert(payslipInserts as any).select();
+      const runSnap = await getDoc(runRef);
+      if (!runSnap.exists()) return null;
 
-    const empMap = new Map(activeEmployees.map((e) => [e.id, e]));
-    const newPayslips = (psData || []).map((row: any) => dbToPayslip(row, empMap.get(row.employee_id)));
+      const newRun = dbToPayrollRun(runSnap.id, runSnap.data());
 
-    set((s) => ({
-      payrollRuns: [...s.payrollRuns, newRun],
-      payslips: [...s.payslips, ...newPayslips],
-    }));
+      const payslipInserts = activeEmployees.map((emp) => {
+        const result = calculatePayroll({ employee: emp }, statutoryConfig, socsoTable);
+        return {
+          user_id: user.uid,
+          company_id: companyId,
+          payroll_run_id: newRun.id,
+          employee_id: emp.id,
+          earnings: result.earnings,
+          deductions: result.deductions,
+          employer_contributions: result.employerContributions,
+          gross_pay: result.grossPay,
+          total_deductions: result.totalDeductions,
+          net_pay: result.netPay,
+          created_at: new Date().toISOString(),
+        };
+      });
 
-    return newRun.id;
+      const batch = writeBatch(db);
+      const psCollection = collection(db, "payslips");
+      payslipInserts.forEach((psData) => {
+        batch.set(doc(psCollection), psData);
+      });
+      await batch.commit();
+
+      const psQuery = query(collection(db, "payslips"), where("payroll_run_id", "==", newRun.id));
+      const psSnap = await getDocs(psQuery);
+      const empMap = new Map(activeEmployees.map((e) => [e.id, e]));
+      const newPayslips = psSnap.docs.map((d) => dbToPayslip(d.id, d.data(), empMap.get(d.data().employee_id)));
+
+      set((s) => ({
+        payrollRuns: [...s.payrollRuns, newRun],
+        payslips: [...s.payslips, ...newPayslips],
+      }));
+
+      return newRun.id;
+    } catch (error) {
+      console.error("Error creating payroll run:", error);
+      return null;
+    }
   },
 
   finalizePayrollRun: async (id) => {
-    const { error } = await supabase
-      .from("payroll_runs")
-      .update({ status: "FINALIZED" })
-      .eq("id", id);
-
-    if (!error) {
+    try {
+      await updateDoc(doc(db, "payroll_runs", id), { status: "FINALIZED" });
       set((s) => ({
         payrollRuns: s.payrollRuns.map((r) =>
           r.id === id ? { ...r, status: "FINALIZED" as const } : r
         ),
       }));
+    } catch (error) {
+      console.error("Error finalizing payroll run:", error);
     }
   },
 
@@ -312,45 +381,57 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
   },
 
   generatePayslipForEmployee: async (employeeId, month, year, companyId) => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = auth.currentUser;
     if (!user) return null;
 
-    const { employees, statutoryConfig, payrollRuns, payslips } = get();
-    const emp = employees.find((e) => e.id === employeeId);
-    if (!emp) return null;
+    try {
+      const { employees, statutoryConfig, payrollRuns, payslips } = get();
+      const emp = employees.find((e) => e.id === employeeId);
+      if (!emp) return null;
 
-    let run = payrollRuns.find((r) => r.month === month && r.year === year && r.companyId === companyId);
-    if (!run) {
-      const { data: runData, error } = await supabase
-        .from("payroll_runs")
-        .insert({ user_id: user.id, company_id: companyId, month, year, status: "DRAFT" } as any)
-        .select()
-        .single();
-      if (error || !runData) return null;
-      run = dbToPayrollRun(runData);
-      set((s) => ({ payrollRuns: [...s.payrollRuns, run!] }));
+      let run = payrollRuns.find((r) => r.month === month && r.year === year && r.companyId === companyId);
+      if (!run) {
+        const runRef = await addDoc(collection(db, "payroll_runs"), {
+          user_id: user.uid,
+          company_id: companyId,
+          month,
+          year,
+          status: "DRAFT",
+          created_at: new Date().toISOString(),
+        });
+        const runSnap = await getDoc(runRef);
+        if (!runSnap.exists()) return null;
+        run = dbToPayrollRun(runSnap.id, runSnap.data());
+        set((s) => ({ payrollRuns: [...s.payrollRuns, run!] }));
+      }
+
+      const existing = payslips.find((p) => p.payrollRunId === run!.id && p.employeeId === employeeId);
+      if (existing) return existing;
+
+      const result = calculatePayroll({ employee: emp }, statutoryConfig, socsoTable);
+      const psRef = await addDoc(collection(db, "payslips"), {
+        user_id: user.uid,
+        company_id: companyId,
+        payroll_run_id: run.id,
+        employee_id: emp.id,
+        earnings: result.earnings,
+        deductions: result.deductions,
+        employer_contributions: result.employerContributions,
+        gross_pay: result.grossPay,
+        total_deductions: result.totalDeductions,
+        net_pay: result.netPay,
+        created_at: new Date().toISOString(),
+      });
+
+      const psSnap = await getDoc(psRef);
+      if (!psSnap.exists()) return null;
+
+      const newPayslip = dbToPayslip(psSnap.id, psSnap.data(), emp);
+      set((s) => ({ payslips: [...s.payslips, newPayslip] }));
+      return newPayslip;
+    } catch (error) {
+      console.error("Error generating payslip:", error);
+      return null;
     }
-
-    const existing = payslips.find((p) => p.payrollRunId === run!.id && p.employeeId === employeeId);
-    if (existing) return existing;
-
-    const result = calculatePayroll({ employee: emp }, statutoryConfig, socsoTable);
-    const { data: psData, error: psError } = await supabase.from("payslips").insert({
-      user_id: user.id,
-      company_id: companyId,
-      payroll_run_id: run.id,
-      employee_id: emp.id,
-      earnings: result.earnings as any,
-      deductions: result.deductions as any,
-      employer_contributions: result.employerContributions as any,
-      gross_pay: result.grossPay,
-      total_deductions: result.totalDeductions,
-      net_pay: result.netPay,
-    } as any).select().single();
-
-    if (psError || !psData) return null;
-    const newPayslip = dbToPayslip(psData, emp);
-    set((s) => ({ payslips: [...s.payslips, newPayslip] }));
-    return newPayslip;
   },
 }));

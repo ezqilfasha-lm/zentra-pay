@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -51,17 +51,31 @@ export function CreateUserDialog({ onUserCreated }: CreateUserDialogProps) {
 
     setCreating(true);
     try {
-      const { data, error } = await supabase.functions.invoke("create-user", {
-        body: {
+      // NOTE: Update this to your Firebase Cloud Function URL
+      const cloudFunctionURL = `${import.meta.env.VITE_FIREBASE_FUNCTIONS_URL || "https://us-central1-zentrapay-danial-acc.cloudfunctions.net"}/create-user`;
+      const token = await auth.currentUser?.getIdToken();
+      
+      const response = await fetch(cloudFunctionURL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
           name: form.name,
           email: form.email,
           password: form.password,
           role: form.role,
           companyId: form.companyId || null,
-        },
+        }),
       });
 
-      if (error) throw error;
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to create user");
+      }
+
+      const data = await response.json();
       if (data?.error) throw new Error(data.error);
 
       toast.success(`User "${form.name}" created successfully`);

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/AppLayout";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,18 @@ import { Building2, Plus, Edit, Loader2, Save, Users, Trash2 } from "lucide-reac
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
+import {
+  collection,
+  doc,
+  getDocs,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  query,
+  where,
+  orderBy,
+  getDoc,
+} from "firebase/firestore";
 
 interface Company {
   id: string;
@@ -49,20 +61,37 @@ export default function CompanyManagement() {
 
   const fetchData = async () => {
     setLoading(true);
-    const [compRes, profileRes, rolesRes] = await Promise.all([
-      supabase.from("companies").select("*").order("name"),
-      supabase.from("profiles").select("id, name, email, company_id"),
-      supabase.from("user_roles").select("user_id, role"),
-    ]);
+    try {
+      // Get companies ordered by name
+      const companiesSnap = await getDocs(
+        query(collection(db, "companies"), orderBy("name"))
+      );
+      const companiesList: Company[] = companiesSnap.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      } as Company));
+      setCompanies(companiesList);
 
-    setCompanies((compRes.data as Company[]) || []);
-    
-    const roleMap = new Map((rolesRes.data || []).map((r: any) => [r.user_id, r.role]));
-    const userList = (profileRes.data || []).map((p: any) => ({
-      ...p,
-      role: roleMap.get(p.id) || "user",
-    }));
-    setUsers(userList);
+      // Get profiles
+      const profilesSnap = await getDocs(collection(db, "profiles"));
+      const profilesList = profilesSnap.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      } as any));
+
+      // Get user roles
+      const rolesSnap = await getDocs(collection(db, "user_roles"));
+      const roleMap = new Map(rolesSnap.docs.map((doc) => [doc.id, doc.data().role]));
+
+      const userList = profilesList.map((p) => ({
+        ...p,
+        role: roleMap.get(p.id) || "user",
+      }));
+      setUsers(userList);
+    } catch (error) {
+      console.error("Error fetching data:", error);
+      toast.error("Failed to load data");
+    }
     setLoading(false);
   };
 
@@ -81,17 +110,25 @@ export default function CompanyManagement() {
   const handleSave = async () => {
     if (!form.name.trim()) { toast.error("Company name is required"); return; }
     setSaving(true);
-    if (editingCompany) {
-      const { error } = await supabase.from("companies")
-        .update({ name: form.name, registration_number: form.registration_number, address: form.address } as any)
-        .eq("id", editingCompany.id);
-      if (error) toast.error(error.message);
-      else toast.success("Company updated");
-    } else {
-      const { error } = await supabase.from("companies")
-        .insert({ name: form.name, registration_number: form.registration_number, address: form.address } as any);
-      if (error) toast.error(error.message);
-      else toast.success("Company created");
+    try {
+      if (editingCompany) {
+        await updateDoc(doc(db, "companies", editingCompany.id), {
+          name: form.name,
+          registration_number: form.registration_number,
+          address: form.address,
+        });
+        toast.success("Company updated");
+      } else {
+        await addDoc(collection(db, "companies"), {
+          name: form.name,
+          registration_number: form.registration_number,
+          address: form.address,
+          created_at: new Date().toISOString(),
+        });
+        toast.success("Company created");
+      }
+    } catch (error: any) {
+      toast.error(error.message || "Failed to save company");
     }
     setSaving(false);
     setDialogOpen(false);
@@ -105,12 +142,13 @@ export default function CompanyManagement() {
       toast.error("Cannot delete company with assigned users. Reassign them first.");
       return;
     }
-    const { error } = await supabase.from("companies").delete().eq("id", company.id);
-    if (error) toast.error(error.message);
-    else {
+    try {
+      await deleteDoc(doc(db, "companies", company.id));
       toast.success("Company deleted");
       await fetchData();
       await refreshCompanies();
+    } catch (error: any) {
+      toast.error(error.message || "Failed to delete company");
     }
   };
 
@@ -123,11 +161,14 @@ export default function CompanyManagement() {
 
   const handleAssign = async () => {
     setAssignSaving(true);
-    const { error } = await supabase.from("profiles")
-      .update({ company_id: assignCompanyId || null } as any)
-      .eq("id", assignUserId);
-    if (error) toast.error(error.message);
-    else toast.success("User assigned to company");
+    try {
+      await updateDoc(doc(db, "profiles", assignUserId), {
+        company_id: assignCompanyId || null,
+      });
+      toast.success("User assigned to company");
+    } catch (error: any) {
+      toast.error(error.message || "Failed to assign user");
+    }
     setAssignSaving(false);
     setAssignDialogOpen(false);
     await fetchData();

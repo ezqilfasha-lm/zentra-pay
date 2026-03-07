@@ -1,6 +1,9 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { auth, db } from "@/integrations/supabase/client";
+import { signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { collection, getDocs, query, where, orderBy } from "firebase/firestore";
+import { getDoc, doc } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,10 +27,22 @@ export default function Login() {
   const { toast } = useToast();
 
   useEffect(() => {
-    supabase.from("companies").select("id, name").order("name").then(({ data }) => {
-      setCompanies(data || []);
+    const loadCompanies = async () => {
+      try {
+        const q = query(collection(db, "companies"), orderBy("name"));
+        const snapshot = await getDocs(q);
+        const companiesList: Company[] = [];
+        snapshot.forEach((doc) => {
+          companiesList.push({ id: doc.id, name: doc.data().name });
+        });
+        setCompanies(companiesList);
+      } catch (error) {
+        console.error("Error loading companies:", error);
+      }
       setLoadingCompanies(false);
-    });
+    };
+
+    loadCompanies();
   }, []);
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -43,46 +58,45 @@ export default function Login() {
     const email = formData.get("email") as string;
     const password = formData.get("password") as string;
 
-    const { data: authData, error } = await supabase.auth.signInWithPassword({ email, password });
-    
-    if (error) {
-      setLoading(false);
-      toast({ title: "Login failed", description: error.message, variant: "destructive" });
-      return;
-    }
+    try {
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const userId = userCredential.user.uid;
 
-    // Verify user belongs to the selected company (super_admins bypass)
-    const userId = authData.user.id;
-    const [{ data: roleData }, { data: profileData }] = await Promise.all([
-      supabase.from("user_roles").select("role").eq("user_id", userId).single(),
-      supabase.from("profiles").select("company_id").eq("id", userId).single(),
-    ]);
+      // Verify user belongs to the selected company (super_admins bypass)
+      const [roleSnap, profileSnap] = await Promise.all([
+        getDoc(doc(db, "user_roles", userId)),
+        getDoc(doc(db, "profiles", userId)),
+      ]);
 
-    const userRole = roleData?.role;
-    const userCompanyId = (profileData as any)?.company_id;
+      const userRole = roleSnap.exists() ? roleSnap.data()?.role : "user";
+      const userCompanyId = profileSnap.exists() ? profileSnap.data()?.company_id : null;
 
-    if (userRole === "super_admin") {
-      // Super admin can log into any company — store the selected one
+      if (userRole === "super_admin") {
+        // Super admin can log into any company — store the selected one
+        localStorage.setItem("zentrapay_active_company", selectedCompanyId);
+        setLoading(false);
+        navigate("/");
+        return;
+      }
+
+      if (userCompanyId !== selectedCompanyId) {
+        await signOut(auth);
+        setLoading(false);
+        toast({
+          title: "Access denied",
+          description: "Your account is not associated with the selected company.",
+          variant: "destructive",
+        });
+        return;
+      }
+
       localStorage.setItem("zentrapay_active_company", selectedCompanyId);
       setLoading(false);
       navigate("/");
-      return;
-    }
-
-    if (userCompanyId !== selectedCompanyId) {
-      await supabase.auth.signOut();
+    } catch (error: any) {
       setLoading(false);
-      toast({
-        title: "Access denied",
-        description: "Your account is not associated with the selected company.",
-        variant: "destructive",
-      });
-      return;
+      toast({ title: "Login failed", description: error.message || "Authentication failed", variant: "destructive" });
     }
-
-    localStorage.setItem("zentrapay_active_company", selectedCompanyId);
-    setLoading(false);
-    navigate("/");
   };
 
   return (

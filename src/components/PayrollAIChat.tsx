@@ -4,9 +4,11 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import ReactMarkdown from "react-markdown";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+// import { supabase } from "@/integrations/supabase/client";
+import { getAuthToken } from "@/firebase/functions";
 
-const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/payroll-chat`;
+const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID;
+const CHAT_URL = projectId ? `https://us-central1-${projectId}.cloudfunctions.net/payrollChat` : "";
 
 type Msg = { role: "user" | "assistant"; content: string };
 
@@ -28,12 +30,16 @@ async function streamChat({
   onDone: () => void;
   onError: (msg: string) => void;
 }) {
-  const { data: { session } } = await supabase.auth.getSession();
+  if (!CHAT_URL) {
+    onError("Firebase project not configured for chat");
+    return;
+  }
+  const token = await getAuthToken();
   const resp = await fetch(CHAT_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${session?.access_token || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+      Authorization: `Bearer ${token || ""}`,
     },
     body: JSON.stringify({ messages }),
   });

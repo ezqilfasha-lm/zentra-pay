@@ -11,15 +11,21 @@ import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+// import { supabase } from "@/integrations/supabase/client";
+import { getOne } from "@/firebase/firestore";
+import { uploadFile, getDownloadUrlForPath } from "@/firebase/storage";
+import { callFunction } from "@/firebase/functions";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-
-function getPublicPdfUrl(payslipId: string) {
-  return `${SUPABASE_URL}/storage/v1/object/public/payslips/${payslipId}.pdf`;
+/** Get public PDF URL for a payslip (after upload). Firebase returns URL from upload. */
+async function getPublicPdfUrl(payslipId: string): Promise<string> {
+  try {
+    return await getDownloadUrlForPath("payslips", `${payslipId}.pdf`);
+  } catch {
+    return "";
+  }
 }
 
 const Payslips = () => {
@@ -36,6 +42,7 @@ const Payslips = () => {
   const [companyName, setCompanyName] = useState("");
   const [companyRegistration, setCompanyRegistration] = useState("");
   const [companyAddress, setCompanyAddress] = useState("");
+  const [uploadedPdfUrl, setUploadedPdfUrl] = useState<string | null>(null);
   const payslipRef = useRef<HTMLDivElement>(null);
 
   const { activeCompanyId } = useAuth();
@@ -50,18 +57,14 @@ const Payslips = () => {
   useEffect(() => {
     let cancelled = false;
     if (!activeCompanyId) { setCompanyName(""); setCompanyRegistration(""); setCompanyAddress(""); return; }
-    supabase
-      .from("companies")
-      .select("name, registration_number, address")
-      .eq("id", activeCompanyId)
-      .single()
-      .then(({ data }) => {
-        if (!cancelled) {
-          setCompanyName(data?.name || "");
-          setCompanyRegistration(data?.registration_number || "");
-          setCompanyAddress(data?.address || "");
-        }
-      });
+    // supabase.from("companies").select(...).single()...
+    getOne<{ name: string; registration_number: string; address: string }>("companies", activeCompanyId).then(({ data }) => {
+      if (!cancelled && data) {
+        setCompanyName(data.name || "");
+        setCompanyRegistration(data.registration_number || "");
+        setCompanyAddress(data.address || "");
+      }
+    });
     return () => { cancelled = true; };
   }, [activeCompanyId]);
   useEffect(() => {
@@ -76,7 +79,7 @@ const Payslips = () => {
   const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
 
-  const shareUrl = (selectedPayslip && pdfUploaded) ? getPublicPdfUrl(selectedPayslip.id) : undefined;
+  const shareUrl = (selectedPayslip && pdfUploaded && uploadedPdfUrl) ? uploadedPdfUrl : undefined;
 
   const generatePdfBlob = useCallback(async (): Promise<Blob | null> => {
     if (!payslipRef.current) return null;
@@ -90,12 +93,11 @@ const Payslips = () => {
   }, []);
 
   const uploadPdf = useCallback(async (blob: Blob, payslipId: string) => {
+    // const { error } = await supabase.storage.from("payslips").upload(...)
     const filePath = `${payslipId}.pdf`;
-    const { error } = await supabase.storage
-      .from("payslips")
-      .upload(filePath, blob, { contentType: "application/pdf", upsert: true });
-    if (error) throw error;
-    return getPublicPdfUrl(payslipId);
+    const url = await uploadFile("payslips", filePath, blob, "application/pdf");
+    setUploadedPdfUrl(url);
+    return url;
   }, []);
 
   const downloadPDF = useCallback(async () => {
@@ -145,12 +147,12 @@ const Payslips = () => {
 
   const copyShareLink = useCallback(async () => {
     if (!selectedPayslip) return;
-    const url = getPublicPdfUrl(selectedPayslip.id);
+    const url = uploadedPdfUrl || (await getPublicPdfUrl(selectedPayslip.id));
     await navigator.clipboard.writeText(url);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 3000);
     toast.success("Link copied!");
-  }, [selectedPayslip]);
+  }, [selectedPayslip, uploadedPdfUrl]);
 
   const ensurePdfUploaded = useCallback(async () => {
     if (pdfUploaded || !selectedPayslip || !payslipRef.current) return;
@@ -172,20 +174,19 @@ const Payslips = () => {
     toast.loading("Sending payslip email...");
     try {
       await ensurePdfUploaded();
-      const pdfUrl = getPublicPdfUrl(selectedPayslip.id);
-      const { data, error } = await supabase.functions.invoke("send-payslip-email", {
-        body: {
-          employeeName: selectedPayslip.employee?.name,
-          employeeEmail: emailAddress,
-          companyName,
-          payslipMonth: run?.month,
-          payslipYear: run?.year,
-          pdfUrl,
-          netPay: selectedPayslip.netPay,
-        },
+      const pdfUrl = uploadedPdfUrl || (await getPublicPdfUrl(selectedPayslip.id));
+      // const { data, error } = await supabase.functions.invoke("send-payslip-email", { body: {...} });
+      const { data, error } = await callFunction("sendPayslipEmail", {
+        employeeName: selectedPayslip.employee?.name,
+        employeeEmail: emailAddress,
+        companyName,
+        payslipMonth: run?.month,
+        payslipYear: run?.year,
+        pdfUrl,
+        netPay: selectedPayslip.netPay,
       });
       if (error) throw error;
-      if (data?.error) throw new Error(data.error);
+      if (data && typeof data === "object" && "error" in data) throw new Error((data as { error: string }).error);
       toast.dismiss();
       toast.success(`Payslip emailed to ${emailAddress}`);
       setEmailDialogOpen(false);
@@ -196,7 +197,7 @@ const Payslips = () => {
     } finally {
       setIsSendingEmail(false);
     }
-  }, [selectedPayslip, emailAddress, companyName, run, ensurePdfUploaded]);
+  }, [selectedPayslip, emailAddress, companyName, run, ensurePdfUploaded, uploadedPdfUrl]);
 
   if (loading && !initialized) {
     return (
@@ -213,7 +214,7 @@ const Payslips = () => {
       <AppLayout title="Payslip">
         <div className="space-y-4 animate-fade-in">
           <div className="flex items-center justify-between flex-wrap gap-2">
-            <Button variant="ghost" onClick={() => { setSelectedPayslip(null); setCopiedLink(false); setPdfUploaded(false); }}>
+            <Button variant="ghost" onClick={() => { setSelectedPayslip(null); setCopiedLink(false); setPdfUploaded(false); setUploadedPdfUrl(null); }}>
               <ArrowLeft className="h-4 w-4 mr-2" />Back to list
             </Button>
             <div className="flex gap-2">

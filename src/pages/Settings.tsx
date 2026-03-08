@@ -2,7 +2,10 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { AppLayout } from "@/components/AppLayout";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
+// import { supabase } from "@/integrations/supabase/client";
+import { getOne, getMany, updateOne, deleteOne } from "@/firebase/firestore";
+import { downloadFile, removeFile } from "@/firebase/storage";
+import { callFunction } from "@/firebase/functions";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -92,24 +95,19 @@ const Settings = () => {
       return;
     }
 
-    supabase
-      .from("companies")
-      .select("name, registration_number, address")
-      .eq("id", activeCompanyId)
-      .single()
-      .then(({ data, error }) => {
-        if (cancelled) return;
-        if (data && !error) {
-          setCompany({
-            name: data.name || "",
-            registrationNumber: data.registration_number || "",
-            address: data.address || "",
-          });
-        } else {
-          setCompany({ name: "", registrationNumber: "", address: "" });
-        }
-        setCompanyLoading(false);
-      });
+    getOne<{ name: string; registration_number: string; address: string }>("companies", activeCompanyId).then(({ data, error }) => {
+      if (cancelled) return;
+      if (data && !error) {
+        setCompany({
+          name: data.name || "",
+          registrationNumber: data.registration_number || "",
+          address: data.address || "",
+        });
+      } else {
+        setCompany({ name: "", registrationNumber: "", address: "" });
+      }
+      setCompanyLoading(false);
+    });
 
     return () => {
       cancelled = true;
@@ -129,26 +127,17 @@ const Settings = () => {
 
   useEffect(() => {
     if (user) {
-      supabase
-        .from("profiles")
-        .select("name")
-        .eq("id", user.id)
-        .single()
-        .then(({ data }) => {
-          setProfileName(data?.name || "");
-          setProfileLoading(false);
-        });
+      getOne<{ name: string }>("profiles", user.id).then(({ data }) => {
+        setProfileName(data?.name || "");
+        setProfileLoading(false);
+      });
       fetchBackups();
     }
   }, [user]);
 
   const fetchBackups = async () => {
     setBackupsLoading(true);
-    const { data, error } = await supabase
-      .from("backups")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(20);
+    const { data, error } = await getMany("backups", { orderByField: "created_at", orderAsc: false, limitCount: 20 });
     if (!error && data) {
       setBackups(data as Backup[]);
     }
@@ -158,35 +147,33 @@ const Settings = () => {
   const generateBackup = async () => {
     setGeneratingBackup(true);
     try {
-      const { data, error } = await supabase.functions.invoke("generate-backup", {
-        body: { format: backupFormat },
-      });
+      const { data, error } = await callFunction<{ format: string }, { file_name?: string }>("generateBackup", { format: backupFormat });
       if (error) throw error;
-      toast.success(`Backup created: ${data.file_name}`);
+      toast.success(`Backup created: ${(data as any)?.file_name ?? "backup"}`);
       await fetchBackups();
     } catch (err: any) {
-      toast.error(err.message || "Failed to generate backup");
+      toast.error(err?.message || "Failed to generate backup");
     }
     setGeneratingBackup(false);
   };
 
   const downloadBackup = async (backup: Backup) => {
-    const { data, error } = await supabase.storage.from("backups").download(backup.storage_path);
-    if (error) {
+    try {
+      const data = await downloadFile("backups", backup.storage_path);
+      const url = URL.createObjectURL(data);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = backup.file_name;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
       toast.error("Failed to download backup");
-      return;
     }
-    const url = URL.createObjectURL(data);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = backup.file_name;
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   const deleteBackup = async (backup: Backup) => {
-    await supabase.storage.from("backups").remove([backup.storage_path]);
-    await supabase.from("backups").delete().eq("id", backup.id);
+    await removeFile("backups", backup.storage_path);
+    await deleteOne("backups", backup.id);
     toast.success("Backup deleted");
     await fetchBackups();
   };
@@ -218,19 +205,20 @@ const Settings = () => {
     if (!restorePreview) return;
     setRestoring(true);
     try {
-      const { data, error } = await supabase.functions.invoke("restore-backup", {
-        body: { backup: restorePreview },
-      });
+      const { data, error } = await callFunction<{ backup: any }, { restored?: { employees: number; payroll_runs: number; payslips: number } }>("restoreBackup", { backup: restorePreview });
       if (error) throw error;
+      const restored = (data as any)?.restored;
       toast.success(
-        `Restored ${data.restored.employees} employees, ${data.restored.payroll_runs} payroll runs, ${data.restored.payslips} payslips`,
+        restored
+          ? `Restored ${restored.employees} employees, ${restored.payroll_runs} payroll runs, ${restored.payslips} payslips`
+          : "Restore completed",
       );
       setRestoreDialogOpen(false);
       setRestoreFile(null);
       setRestorePreview(null);
       fetchAll(activeCompanyId);
     } catch (err: any) {
-      toast.error(err.message || "Failed to restore backup");
+      toast.error(err?.message || "Failed to restore backup");
     }
     setRestoring(false);
   };
@@ -275,14 +263,11 @@ const Settings = () => {
   const saveCompany = async () => {
     if (!activeCompanyId) return;
     setCompanySaving(true);
-    const { error } = await supabase
-      .from("companies")
-      .update({
-        name: company.name,
-        registration_number: company.registrationNumber,
-        address: company.address,
-      })
-      .eq("id", activeCompanyId);
+    const { error } = await updateOne("companies", activeCompanyId, {
+      name: company.name,
+      registration_number: company.registrationNumber,
+      address: company.address,
+    });
     setCompanySaving(false);
     if (error) {
       toast.error("Failed to update company info");
@@ -294,7 +279,7 @@ const Settings = () => {
   const saveProfile = async () => {
     if (!user) return;
     setProfileSaving(true);
-    const { error } = await supabase.from("profiles").update({ name: profileName }).eq("id", user.id);
+    const { error } = await updateOne("profiles", user.id, { name: profileName });
     setProfileSaving(false);
     if (error) {
       toast.error("Failed to update profile");

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/AppLayout";
-import { supabase } from "@/integrations/supabase/client";
+// import { supabase } from "@/integrations/supabase/client";
+import { getAllOrdered, insertOne, updateOne, deleteOne } from "@/firebase/firestore";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -49,16 +50,16 @@ export default function CompanyManagement() {
 
   const fetchData = async () => {
     setLoading(true);
+    // const [compRes, profileRes, rolesRes] = await Promise.all([supabase.from("companies")..., supabase.from("profiles")..., supabase.from("user_roles")...]);
     const [compRes, profileRes, rolesRes] = await Promise.all([
-      supabase.from("companies").select("*").order("name"),
-      supabase.from("profiles").select("id, name, email, company_id"),
-      supabase.from("user_roles").select("user_id, role"),
+      getAllOrdered<Company>("companies", "name"),
+      getAllOrdered<{ id: string; name: string; email: string; company_id: string | null }>("profiles", "name"),
+      getAllOrdered<{ user_id: string; role: string }>("user_roles", "user_id"),
     ]);
 
-    setCompanies((compRes.data as Company[]) || []);
-    
-    const roleMap = new Map((rolesRes.data || []).map((r: any) => [r.user_id, r.role]));
-    const userList = (profileRes.data || []).map((p: any) => ({
+    setCompanies(compRes.data || []);
+    const roleMap = new Map((rolesRes.data || []).map((r) => [r.user_id, r.role]));
+    const userList = (profileRes.data || []).map((p) => ({
       ...p,
       role: roleMap.get(p.id) || "user",
     }));
@@ -82,15 +83,20 @@ export default function CompanyManagement() {
     if (!form.name.trim()) { toast.error("Company name is required"); return; }
     setSaving(true);
     if (editingCompany) {
-      const { error } = await supabase.from("companies")
-        .update({ name: form.name, registration_number: form.registration_number, address: form.address } as any)
-        .eq("id", editingCompany.id);
-      if (error) toast.error(error.message);
+      const { error } = await updateOne("companies", editingCompany.id, {
+        name: form.name,
+        registration_number: form.registration_number,
+        address: form.address,
+      });
+      if (error) toast.error((error as Error).message);
       else toast.success("Company updated");
     } else {
-      const { error } = await supabase.from("companies")
-        .insert({ name: form.name, registration_number: form.registration_number, address: form.address } as any);
-      if (error) toast.error(error.message);
+      const result = await insertOne("companies", {
+        name: form.name,
+        registration_number: form.registration_number,
+        address: form.address,
+      });
+      if (result.error) toast.error((result.error as Error).message);
       else toast.success("Company created");
     }
     setSaving(false);
@@ -105,8 +111,8 @@ export default function CompanyManagement() {
       toast.error("Cannot delete company with assigned users. Reassign them first.");
       return;
     }
-    const { error } = await supabase.from("companies").delete().eq("id", company.id);
-    if (error) toast.error(error.message);
+    const { error } = await deleteOne("companies", company.id);
+    if (error) toast.error((error as Error).message);
     else {
       toast.success("Company deleted");
       await fetchData();
@@ -123,10 +129,8 @@ export default function CompanyManagement() {
 
   const handleAssign = async () => {
     setAssignSaving(true);
-    const { error } = await supabase.from("profiles")
-      .update({ company_id: assignCompanyId || null } as any)
-      .eq("id", assignUserId);
-    if (error) toast.error(error.message);
+    const { error } = await updateOne("profiles", assignUserId, { company_id: assignCompanyId || null });
+    if (error) toast.error((error as Error).message);
     else toast.success("User assigned to company");
     setAssignSaving(false);
     setAssignDialogOpen(false);

@@ -3,7 +3,8 @@ import { StatCard } from "@/components/StatCard";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+// import { supabase } from "@/integrations/supabase/client";
+import { getOne } from "@/firebase/firestore";
 import { Users, DollarSign, Building2, TrendingUp, Clock, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -17,7 +18,6 @@ const Dashboard = () => {
     fetchAll(activeCompanyId);
   }, [activeCompanyId, fetchAll]);
 
-  // Fetch company name from companies table, tenant-aware
   useEffect(() => {
     let cancelled = false;
 
@@ -26,30 +26,38 @@ const Dashboard = () => {
       return;
     }
 
-    supabase
-      .from("companies")
-      .select("name")
-      .eq("id", activeCompanyId)
-      .single()
-      .then(({ data }) => {
-        if (!cancelled) {
-          setCompanyDisplayName(data?.name || "");
-        }
-      });
+    // supabase
+    //   .from("companies")
+    //   .select("name")
+    //   .eq("id", activeCompanyId)
+    //   .single()
+    //   .then(({ data }) => {
+    //     if (!cancelled) {
+    //       setCompanyDisplayName(data?.name || "");
+    //     }
+    //   });
+    getOne<{ name: string }>("companies", activeCompanyId).then(({ data }) => {
+      if (!cancelled) {
+        setCompanyDisplayName(data?.name || "");
+      }
+    });
 
     return () => { cancelled = true; };
   }, [activeCompanyId]);
 
   useEffect(() => {
     if (user) {
-      supabase
-        .from("profiles")
-        .select("name")
-        .eq("id", user.id)
-        .single()
-        .then(({ data }) => {
-          setProfileName(data?.name || user.email?.split("@")[0] || "User");
-        });
+      // supabase
+      //   .from("profiles")
+      //   .select("name")
+      //   .eq("id", user.id)
+      //   .single()
+      //   .then(({ data }) => {
+      //     setProfileName(data?.name || user.email?.split("@")[0] || "User");
+      //   });
+      getOne<{ name: string }>("profiles", user.id).then(({ data }) => {
+        setProfileName(data?.name || user.email?.split("@")[0] || "User");
+      });
     }
   }, [user]);
 
@@ -81,13 +89,11 @@ const Dashboard = () => {
   return (
     <AppLayout title="Dashboard">
       <div className="space-y-8 animate-fade-in">
-        {/* Welcome */}
         <div>
           <h2 className="text-2xl font-bold text-foreground">Welcome back, {profileName} 👋</h2>
           <p className="text-sm text-muted-foreground mt-1">Payroll overview for {monthNames[latestRun?.month || 0]} {latestRun?.year || new Date().getFullYear()}</p>
         </div>
 
-        {/* Stats Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard title="Active Employees" value={activeEmployees.length.toString()} subtitle={`${employees.length} total registered`} icon={Users} />
           <StatCard title="Total Gross Pay" value={fmt(totalGross)} subtitle="This month" icon={DollarSign} trend={{ value: "2.3% vs last month", positive: true }} />
@@ -95,7 +101,6 @@ const Dashboard = () => {
           <StatCard title="Employer Cost" value={fmt(totalEmployerCost)} subtitle="EPF + SOCSO + EIS" icon={Building2} />
         </div>
 
-        {/* Payroll Run Summary & Recent */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 bg-card border rounded-xl p-6">
             <div className="flex items-center justify-between mb-4">

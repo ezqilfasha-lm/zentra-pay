@@ -189,8 +189,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser({ ...u, id: u.uid });
         setSession({ user: { ...u, id: u.uid }, access_token });
         loadUserData(u.uid);
-      } else {
-        setLoading(false);
       }
     });
 

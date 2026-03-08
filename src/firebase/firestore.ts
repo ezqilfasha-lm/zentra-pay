@@ -37,6 +37,26 @@ function document(collectionName: keyof typeof COLLECTIONS, id: string): Documen
   return doc(db, COLLECTIONS[collectionName], id);
 }
 
+/** Recursively remove undefined values so Firestore accepts the payload (it does not allow undefined). */
+function stripUndefined<T>(value: T): T {
+  if (value === undefined) {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefined(item)) as T;
+  }
+  if (value !== null && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (v !== undefined) {
+        out[k] = stripUndefined(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
+
 /** Get a single document by id. Returns { data: row | null, error }. Row includes id. */
 export async function getOne<T = DocumentData>(
   collectionName: keyof typeof COLLECTIONS,
@@ -123,28 +143,30 @@ export async function insertOneWithId<T extends Record<string, unknown>>(
   return getOne(collectionName, id);
 }
 
-/** Insert a document with a specific id. */
+/** Insert a document with a specific id. Strips undefined (Firestore does not allow undefined). */
 export async function setOne<T extends Record<string, unknown>>(
   collectionName: keyof typeof COLLECTIONS,
   id: string,
   payload: T
 ): Promise<{ error: Error | null }> {
   try {
-    await setDoc(doc(db, COLLECTIONS[collectionName], id), payload);
+    const safe = stripUndefined(payload) as Record<string, unknown>;
+    await setDoc(doc(db, COLLECTIONS[collectionName], id), safe);
     return { error: null };
   } catch (e) {
     return { error: e as Error };
   }
 }
 
-/** Update a document by id. */
+/** Update a document by id. Strips undefined (Firestore does not allow undefined). */
 export async function updateOne(
   collectionName: keyof typeof COLLECTIONS,
   id: string,
   updates: DocumentData
 ): Promise<{ error: Error | null }> {
   try {
-    await updateDoc(doc(db, COLLECTIONS[collectionName], id), updates);
+    const safe = stripUndefined(updates) as DocumentData;
+    await updateDoc(doc(db, COLLECTIONS[collectionName], id), safe);
     return { error: null };
   } catch (e) {
     return { error: e as Error };

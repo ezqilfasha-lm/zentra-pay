@@ -49,31 +49,17 @@ const Dashboard = () => {
     if (!activeCompanyId) return;
     const today = format(new Date(), "yyyy-MM-dd");
 
-    const promises: Promise<any>[] = [];
+    const attPromise = canSee("attendance")
+      ? supabase.from("attendance_logs").select("id", { count: "exact" }).eq("company_id", activeCompanyId).gte("clock_in", `${today}T00:00:00`).then(r => r)
+      : Promise.resolve({ count: 0, data: null });
 
-    if (canSee("attendance")) {
-      promises.push(
-        supabase.from("attendance_logs").select("id", { count: "exact" }).eq("company_id", activeCompanyId).gte("clock_in", `${today}T00:00:00`)
-      );
-    } else {
-      promises.push(Promise.resolve({ count: 0 }));
-    }
+    const leavePromise = canSee("leave")
+      ? supabase.from("leave_requests").select("id", { count: "exact" }).eq("company_id", activeCompanyId).eq("status", "pending").then(r => r)
+      : Promise.resolve({ count: 0, data: null });
 
-    if (canSee("leave")) {
-      promises.push(
-        supabase.from("leave_requests").select("id", { count: "exact" }).eq("company_id", activeCompanyId).eq("status", "pending")
-      );
-    } else {
-      promises.push(Promise.resolve({ count: 0 }));
-    }
-
-    if (canSee("announcements")) {
-      promises.push(
-        supabase.from("announcements").select("id, title, message, created_at").eq("company_id", activeCompanyId).order("created_at", { ascending: false }).limit(3)
-      );
-    } else {
-      promises.push(Promise.resolve({ data: [] }));
-    }
+    const annPromise = canSee("announcements")
+      ? supabase.from("announcements").select("id, title, message, created_at").eq("company_id", activeCompanyId).order("created_at", { ascending: false }).limit(3).then(r => r)
+      : Promise.resolve({ data: [] as any[] });
 
     Promise.all(promises).then(([attRes, leaveRes, annRes]) => {
       setTodayAttendance(attRes.count || 0);

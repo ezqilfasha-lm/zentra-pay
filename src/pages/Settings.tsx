@@ -280,6 +280,20 @@ const Settings = () => {
     toast.success("Statutory rates reset to defaults");
   };
 
+  const saveOvertimeSettings = async () => {
+    setOvertimeSaving(true);
+    const currentConfig = { ...(statutoryConfig as any) };
+    const updatedConfig = {
+      ...currentConfig,
+      attendanceOvertimeEnabled: overtimeEnabled,
+      overtimeHoursThreshold: parseFloat(overtimeThreshold) || 8,
+      overtimeRateMultiplier: parseFloat(overtimeMultiplier) || 1.5,
+    };
+    await updateStatutoryConfig(updatedConfig);
+    setOvertimeSaving(false);
+    toast.success("Overtime settings saved");
+  };
+
   const formatBytes = (bytes: number) => {
     if (bytes < 1024) return `${bytes} B`;
     return `${(bytes / 1024).toFixed(1)} KB`;

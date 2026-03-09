@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AlertTriangle, Save, Trash2, Loader2, Download, Database, RefreshCw, Upload } from "lucide-react";
+import { AlertTriangle, Save, Trash2, Loader2, Download, Database, RefreshCw, Upload, Clock } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -513,6 +513,68 @@ const Settings = () => {
               )}
             </DialogContent>
           </Dialog>
+        </div>
+
+        {/* Attendance & Overtime Integration */}
+        <div className="bg-card border rounded-xl p-6">
+          <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2">
+            <Clock className="h-5 w-5" />
+            Attendance & Overtime
+          </h3>
+          <p className="text-xs text-muted-foreground mb-4">
+            Automatically calculate overtime pay from attendance records when generating payroll.
+            This feature is optional and can be enabled per company.
+          </p>
+          
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <Label>Enable Attendance-Based Overtime</Label>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {overtimeEnabled 
+                  ? "Overtime hours will be calculated from attendance logs during payroll runs"
+                  : "Manual overtime entry only"}
+              </p>
+            </div>
+            <Switch checked={overtimeEnabled} onCheckedChange={setOvertimeEnabled} />
+          </div>
+
+          {overtimeEnabled && (
+            <>
+              <Separator className="my-4" />
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Daily Hours Threshold</Label>
+                  <Input
+                    type="number"
+                    value={overtimeThreshold}
+                    onChange={(e) => setOvertimeThreshold(e.target.value)}
+                    placeholder="8"
+                    className="font-mono"
+                  />
+                  <p className="text-xs text-muted-foreground">Hours worked beyond this are overtime</p>
+                </div>
+                <div className="space-y-2">
+                  <Label>Overtime Rate Multiplier</Label>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    value={overtimeMultiplier}
+                    onChange={(e) => setOvertimeMultiplier(e.target.value)}
+                    placeholder="1.5"
+                    className="font-mono"
+                  />
+                  <p className="text-xs text-muted-foreground">Hourly rate × multiplier (e.g., 1.5x)</p>
+                </div>
+              </div>
+            </>
+          )}
+
+          <div className="mt-4">
+            <Button onClick={saveOvertimeSettings} size="sm" disabled={overtimeSaving}>
+              {overtimeSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+              Save Overtime Settings
+            </Button>
+          </div>
         </div>
 
         {/* Statutory Rates */}

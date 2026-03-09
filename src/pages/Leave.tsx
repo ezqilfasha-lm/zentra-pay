@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -47,6 +47,10 @@ const Leave = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
+  // The employee record linked to the current user (for normal users)
+  const [myEmployeeId, setMyEmployeeId] = useState<string | null>(null);
+  const [myEmployeeName, setMyEmployeeName] = useState<string>("");
+
   // Form state
   const [formEmployee, setFormEmployee] = useState("");
   const [formType, setFormType] = useState("annual");
@@ -63,12 +67,24 @@ const Leave = () => {
     setLoading(true);
 
     const [empRes, leaveRes] = await Promise.all([
-      supabase.from("employees").select("id, name").eq("company_id", activeCompanyId).eq("status", "ACTIVE"),
-      supabase.from("leave_requests").select("*").eq("company_id", activeCompanyId).order("created_at", { ascending: false }).limit(200),
+      supabase.from("employees").select("id, name, user_id").eq("company_id", activeCompanyId).eq("status", "ACTIVE"),
+      isAdmin
+        ? supabase.from("leave_requests").select("*").eq("company_id", activeCompanyId).order("created_at", { ascending: false }).limit(200)
+        : supabase.from("leave_requests").select("*").eq("company_id", activeCompanyId).eq("user_id", user!.id).order("created_at", { ascending: false }).limit(200),
     ]);
 
     const emps = empRes.data || [];
-    setEmployees(emps);
+    setEmployees(emps.map((e: any) => ({ id: e.id, name: e.name })));
+
+    // Find the employee record linked to the current user
+    if (!isAdmin && user) {
+      const myEmp = emps.find((e: any) => e.user_id === user.id);
+      if (myEmp) {
+        setMyEmployeeId(myEmp.id);
+        setMyEmployeeName((myEmp as any).name);
+        setFormEmployee(myEmp.id);
+      }
+    }
 
     const empMap = new Map(emps.map((e: any) => [e.id, e.name]));
     setRequests((leaveRes.data || []).map((r: any) => ({ ...r, employee_name: empMap.get(r.employee_id) || "Unknown" })));
@@ -80,12 +96,13 @@ const Leave = () => {
   }, [activeCompanyId]);
 
   const handleSubmit = async () => {
-    if (!user || !activeCompanyId || !formEmployee || !formStart || !formEnd) return;
+    const employeeId = isAdmin ? formEmployee : myEmployeeId;
+    if (!user || !activeCompanyId || !employeeId || !formStart || !formEnd) return;
     setSubmitting(true);
 
     const { error } = await supabase.from("leave_requests").insert({
       company_id: activeCompanyId,
-      employee_id: formEmployee,
+      employee_id: employeeId,
       user_id: user.id,
       leave_type: formType,
       start_date: formStart,
@@ -99,7 +116,8 @@ const Leave = () => {
     } else {
       toast({ title: "Leave Submitted", description: "Leave request created successfully." });
       setDialogOpen(false);
-      setFormEmployee(""); setFormType("annual"); setFormStart(""); setFormEnd(""); setFormReason("");
+      if (isAdmin) setFormEmployee("");
+      setFormType("annual"); setFormStart(""); setFormEnd(""); setFormReason("");
       fetchData();
     }
     setSubmitting(false);
@@ -127,6 +145,9 @@ const Leave = () => {
     if (s === "rejected") return "destructive";
     return "secondary";
   };
+
+  // Normal users can apply leave if they have a linked employee record
+  const canApplyLeave = isAdmin || !!myEmployeeId;
 
   if (loading) {
     return (
@@ -198,25 +219,32 @@ const Leave = () => {
             </SelectContent>
           </Select>
 
-          {isAdmin && (
+          {canApplyLeave && (
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
               <DialogTrigger asChild>
-                <Button className="gap-2"><Plus className="h-4 w-4" /> New Request</Button>
+                <Button className="gap-2"><Plus className="h-4 w-4" /> {isAdmin ? "New Request" : "Apply Leave"}</Button>
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>Submit Leave Request</DialogTitle>
+                  <DialogTitle>{isAdmin ? "Submit Leave Request" : "Apply for Leave"}</DialogTitle>
                 </DialogHeader>
                 <div className="space-y-4 mt-2">
-                  <div>
-                    <Label>Employee</Label>
-                    <Select value={formEmployee} onValueChange={setFormEmployee}>
-                      <SelectTrigger><SelectValue placeholder="Select employee" /></SelectTrigger>
-                      <SelectContent>
-                        {employees.map((e) => <SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                  {isAdmin ? (
+                    <div>
+                      <Label>Employee</Label>
+                      <Select value={formEmployee} onValueChange={setFormEmployee}>
+                        <SelectTrigger><SelectValue placeholder="Select employee" /></SelectTrigger>
+                        <SelectContent>
+                          {employees.map((e) => <SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  ) : (
+                    <div>
+                      <Label>Employee</Label>
+                      <Input value={myEmployeeName} disabled className="bg-muted" />
+                    </div>
+                  )}
                   <div>
                     <Label>Leave Type</Label>
                     <Select value={formType} onValueChange={setFormType}>
@@ -240,12 +268,16 @@ const Leave = () => {
                     <Label>Reason</Label>
                     <Textarea value={formReason} onChange={(e) => setFormReason(e.target.value)} placeholder="Optional reason..." />
                   </div>
-                  <Button onClick={handleSubmit} disabled={submitting || !formEmployee || !formStart || !formEnd} className="w-full">
+                  <Button onClick={handleSubmit} disabled={submitting || (isAdmin && !formEmployee) || !formStart || !formEnd} className="w-full">
                     {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Submit Request"}
                   </Button>
                 </div>
               </DialogContent>
             </Dialog>
+          )}
+
+          {!canApplyLeave && !isAdmin && (
+            <p className="text-xs text-muted-foreground">No employee profile linked. Contact your admin to apply leave.</p>
           )}
         </div>
 

@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 import { usePayrollStore } from "@/stores/payrollStore";
@@ -46,6 +46,14 @@ const Payslips = () => {
     setSelectedPayslip(null);
   }, [activeCompanyId, fetchAll]);
 
+  const sortedPayrollRuns = useMemo(() => {
+    return [...payrollRuns].sort((a, b) => {
+      if (a.year !== b.year) return b.year - a.year;
+      if (a.month !== b.month) return b.month - a.month;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+  }, [payrollRuns]);
+
   // Fetch company details from companies table, tenant-aware
   useEffect(() => {
     let cancelled = false;
@@ -65,11 +73,11 @@ const Payslips = () => {
     return () => { cancelled = true; };
   }, [activeCompanyId]);
   useEffect(() => {
-    if (initialized && payrollRuns.length > 0 && !selectedRun) {
-      const defaultRun = searchParams.get("run") || payrollRuns[payrollRuns.length - 1]?.id || "";
+    if (initialized && sortedPayrollRuns.length > 0 && !selectedRun) {
+      const defaultRun = searchParams.get("run") || sortedPayrollRuns[0]?.id || "";
       setSelectedRun(defaultRun);
     }
-  }, [initialized, payrollRuns, searchParams, selectedRun]);
+  }, [initialized, sortedPayrollRuns, searchParams, selectedRun]);
 
   const runPayslips = payslips.filter((p) => p.payrollRunId === selectedRun);
   const run = payrollRuns.find((r) => r.id === selectedRun);
@@ -305,7 +313,7 @@ const Payslips = () => {
             <Select value={selectedRun} onValueChange={setSelectedRun}>
               <SelectTrigger><SelectValue placeholder="Select payroll run" /></SelectTrigger>
               <SelectContent>
-                {payrollRuns.map((r) => (
+                {sortedPayrollRuns.map((r) => (
                   <SelectItem key={r.id} value={r.id}>{monthNames[r.month]} {r.year}</SelectItem>
                 ))}
               </SelectContent>

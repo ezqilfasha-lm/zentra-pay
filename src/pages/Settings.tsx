@@ -81,6 +81,18 @@ const Settings = () => {
     pcbEnabled: statutoryConfig.pcbEnabled,
   });
 
+  // Overtime settings state
+  const [overtimeEnabled, setOvertimeEnabled] = useState(
+    (statutoryConfig as any).attendanceOvertimeEnabled || false
+  );
+  const [overtimeThreshold, setOvertimeThreshold] = useState(
+    ((statutoryConfig as any).overtimeHoursThreshold || 8).toString()
+  );
+  const [overtimeMultiplier, setOvertimeMultiplier] = useState(
+    ((statutoryConfig as any).overtimeRateMultiplier || 1.5).toString()
+  );
+  const [overtimeSaving, setOvertimeSaving] = useState(false);
+
   // Fetch company data from companies table based on activeCompanyId
   useEffect(() => {
     let cancelled = false;
@@ -125,6 +137,9 @@ const Settings = () => {
       eisWageCap: statutoryConfig.eisWageCap.toString(),
       pcbEnabled: statutoryConfig.pcbEnabled,
     });
+    setOvertimeEnabled((statutoryConfig as any).attendanceOvertimeEnabled || false);
+    setOvertimeThreshold(((statutoryConfig as any).overtimeHoursThreshold || 8).toString());
+    setOvertimeMultiplier(((statutoryConfig as any).overtimeRateMultiplier || 1.5).toString());
   }, [statutoryConfig]);
 
   useEffect(() => {

@@ -14,7 +14,7 @@ import {
   getOne,
 } from "@/firebase/firestore";
 
-const MODULES = ["employees", "payroll", "payslips", "settings"] as const;
+const MODULES = ["employees", "payroll", "payslips", "settings", "attendance", "leave", "announcements"] as const;
 type Module = (typeof MODULES)[number];
 type ModulePermissions = Record<Module, boolean>;
 
@@ -50,6 +50,9 @@ const defaultPermissions: ModulePermissions = {
   payroll: true,
   payslips: true,
   settings: true,
+  attendance: true,
+  leave: true,
+  announcements: true,
 };
 
 const AuthContext = createContext<AuthContextType>({

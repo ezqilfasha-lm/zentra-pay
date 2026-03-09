@@ -265,19 +265,63 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     const { employees, statutoryConfig } = get();
     const activeEmployees = employees.filter((e) => e.status === "ACTIVE");
 
-    const { data: runData, error: runError } = await insertOne("payroll_runs", {
-      user_id: user.uid,
-      company_id: companyId,
-      month,
-      year,
-      status: "DRAFT",
-    });
+    // Check if attendance-based overtime is enabled
+    const overtimeEnabled = (statutoryConfig as any).attendanceOvertimeEnabled || false;
+    const overtimeThreshold = (statutoryConfig as any).overtimeHoursThreshold || 8;
+    const overtimeMultiplier = (statutoryConfig as any).overtimeRateMultiplier || 1.5;
+
+    // Fetch attendance logs for this period if overtime is enabled
+    let employeeOvertimeHours: Map<string, number> = new Map();
+    
+    if (overtimeEnabled) {
+      const startDate = new Date(year, month - 1, 1);
+      const endDate = new Date(year, month, 0, 23, 59, 59);
+      
+      const { data: attendanceLogs } = await supabase
+        .from("attendance_logs")
+        .select("employee_id, total_hours")
+        .eq("company_id", companyId)
+        .gte("clock_in", startDate.toISOString())
+        .lte("clock_in", endDate.toISOString());
+
+      // Calculate overtime hours per employee
+      if (attendanceLogs) {
+        attendanceLogs.forEach((log) => {
+          const hours = Number(log.total_hours) || 0;
+          const overtime = Math.max(0, hours - overtimeThreshold);
+          const current = employeeOvertimeHours.get(log.employee_id) || 0;
+          employeeOvertimeHours.set(log.employee_id, current + overtime);
+        });
+      }
+    }
+
+    const { data: runData, error: runError } = await supabase
+      .from("payroll_runs")
+      .insert({ user_id: user.id, company_id: companyId, month, year, status: "DRAFT" } as any)
+      .select()
+      .single();
 
     if (runError || !runData) return null;
     const newRun = dbToPayrollRun(runData);
 
     const payslipInserts = activeEmployees.map((emp) => {
-      const result = calculatePayroll({ employee: emp }, statutoryConfig, socsoTable);
+      // Calculate overtime pay if enabled
+      let overtimePay = 0;
+      if (overtimeEnabled) {
+        const overtimeHours = employeeOvertimeHours.get(emp.id) || 0;
+        if (overtimeHours > 0) {
+          // Hourly rate = basic salary / (standard hours per month, ~176 hours for 8h × 22 days)
+          const monthlyHours = overtimeThreshold * 22;
+          const hourlyRate = emp.basicSalary / monthlyHours;
+          overtimePay = Math.round(overtimeHours * hourlyRate * overtimeMultiplier * 100) / 100;
+        }
+      }
+
+      const result = calculatePayroll(
+        { employee: emp, overtime: overtimePay },
+        statutoryConfig,
+        socsoTable
+      );
       return {
         user_id: user.uid,
         company_id: companyId,

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +15,12 @@ import { Plus, Search, Edit, Trash2, FileText, CirclePlus, X, Loader2 } from "lu
 import type { Employee, EmployeeStatus, CustomPayItem, CustomItemType, CustomItemFrequency } from "@/domain/types";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
+
+interface CustomRoleOption {
+  id: string;
+  name: string;
+  permissions: Record<string, boolean>;
+}
 
 const emptyCustomItem = (): CustomPayItem => ({
   id: `ci-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -38,9 +45,30 @@ const Employees = () => {
   const [payslipYear, setPayslipYear] = useState(new Date().getFullYear());
   const [customItems, setCustomItems] = useState<CustomPayItem[]>([]);
   const [saving, setSaving] = useState(false);
+  const [customRoles, setCustomRoles] = useState<CustomRoleOption[]>([]);
+  const [employeeRoleMap, setEmployeeRoleMap] = useState<Record<string, string>>({});
 
   useEffect(() => {
     fetchAll(activeCompanyId);
+    // Fetch custom roles for this company
+    if (activeCompanyId) {
+      supabase
+        .from("custom_roles")
+        .select("id, name, permissions")
+        .eq("company_id", activeCompanyId)
+        .order("name")
+        .then(({ data }) => setCustomRoles((data as CustomRoleOption[]) || []));
+      // Fetch employee role assignments
+      supabase
+        .from("employees")
+        .select("id, custom_role_id")
+        .eq("company_id", activeCompanyId)
+        .then(({ data }) => {
+          const map: Record<string, string> = {};
+          data?.forEach((e: any) => { if (e.custom_role_id) map[e.id] = e.custom_role_id; });
+          setEmployeeRoleMap(map);
+        });
+    }
   }, [activeCompanyId, fetchAll]);
 
   const filtered = employees.filter(
@@ -304,6 +332,7 @@ const Employees = () => {
                   <th className="text-left py-3 px-4">Name</th>
                   <th className="text-left py-3 px-4">IC Number</th>
                   <th className="text-left py-3 px-4">Position</th>
+                  <th className="text-left py-3 px-4">Role</th>
                   <th className="text-right py-3 px-4">Basic Salary</th>
                   <th className="text-right py-3 px-4">Allowances</th>
                   <th className="text-center py-3 px-4">Custom Items</th>
@@ -319,6 +348,32 @@ const Employees = () => {
                       <td className="py-3 px-4 font-medium text-foreground">{emp.name}</td>
                       <td className="py-3 px-4 font-mono text-xs text-muted-foreground">{emp.icNumber}</td>
                       <td className="py-3 px-4 text-muted-foreground">{emp.position}</td>
+                      <td className="py-3 px-4">
+                        <Select
+                          value={employeeRoleMap[emp.id] || "none"}
+                          onValueChange={async (val) => {
+                            const roleId = val === "none" ? null : val;
+                            await supabase.from("employees").update({ custom_role_id: roleId } as any).eq("id", emp.id);
+                            setEmployeeRoleMap((prev) => {
+                              const next = { ...prev };
+                              if (roleId) next[emp.id] = roleId;
+                              else delete next[emp.id];
+                              return next;
+                            });
+                            toast.success("Role updated");
+                          }}
+                        >
+                          <SelectTrigger className="h-7 text-xs w-32">
+                            <SelectValue placeholder="No role" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">No role</SelectItem>
+                            {customRoles.map((r) => (
+                              <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </td>
                       <td className="py-3 px-4 text-right font-mono text-foreground">{fmt(emp.basicSalary)}</td>
                       <td className="py-3 px-4 text-right font-mono text-foreground">{fmt(emp.allowances)}</td>
                       <td className="py-3 px-4 text-center">
@@ -349,7 +404,7 @@ const Employees = () => {
                 })}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="py-12 text-center text-muted-foreground">No employees found</td>
+                    <td colSpan={9} className="py-12 text-center text-muted-foreground">No employees found</td>
                   </tr>
                 )}
               </tbody>

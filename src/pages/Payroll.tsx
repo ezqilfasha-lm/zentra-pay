@@ -7,20 +7,22 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Plus, Lock, Eye, Loader2 } from "lucide-react";
+import { Plus, Lock, Eye, Loader2, Clock } from "lucide-react";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 
 const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 const Payroll = () => {
-  const { payrollRuns, payslips, createPayrollRun, finalizePayrollRun, fetchAll, initialized, loading } = usePayrollStore();
+  const { payrollRuns, payslips, createPayrollRun, finalizePayrollRun, fetchAll, initialized, loading, statutoryConfig } = usePayrollStore();
   const { activeCompanyId } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [month, setMonth] = useState("3");
   const [year, setYear] = useState("2026");
   const [saving, setSaving] = useState(false);
   const navigate = useNavigate();
+
+  const overtimeEnabled = (statutoryConfig as any).attendanceOvertimeEnabled || false;
 
   useEffect(() => {
     fetchAll(activeCompanyId);
@@ -63,7 +65,15 @@ const Payroll = () => {
     <AppLayout title="Payroll Runs">
       <div className="space-y-6 animate-fade-in">
         <div className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">Manage monthly payroll processing</p>
+          <div className="flex items-center gap-3">
+            <p className="text-sm text-muted-foreground">Manage monthly payroll processing</p>
+            {overtimeEnabled && (
+              <Badge variant="outline" className="gap-1.5">
+                <Clock className="h-3 w-3" />
+                Overtime: Auto
+              </Badge>
+            )}
+          </div>
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
               <Button><Plus className="h-4 w-4 mr-2" />New Payroll Run</Button>

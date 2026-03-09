@@ -84,7 +84,7 @@ const Dashboard = () => {
   const todaysYear = new Date().getFullYear();
   const previousMonth = (todaysMonth - 1) > 0 ? todaysMonth - 1 : 12;
   const previousYear = previousMonth > 0 ? todaysYear : todaysYear - 1;
-  const previousRun = payrollRuns.length > 1 ? payrollRuns.filter((r) => r.month === previousMonth && r.year === previousYear)[0] : undefined;
+  const previousRun = payrollRuns.length > 1 ? payrollRuns.find((r) => r.month === previousMonth && r.year === previousYear) : undefined;
   const previousPayslips = previousRun ? payslips.filter((p) => p.payrollRunId === previousRun.id) : [];
   const previousTotalGross = previousPayslips.reduce((s, p) => s + p.grossPay, 0);
   const grossTrend =

@@ -332,6 +332,7 @@ const Employees = () => {
                   <th className="text-left py-3 px-4">Name</th>
                   <th className="text-left py-3 px-4">IC Number</th>
                   <th className="text-left py-3 px-4">Position</th>
+                  <th className="text-left py-3 px-4">Role</th>
                   <th className="text-right py-3 px-4">Basic Salary</th>
                   <th className="text-right py-3 px-4">Allowances</th>
                   <th className="text-center py-3 px-4">Custom Items</th>
@@ -347,6 +348,32 @@ const Employees = () => {
                       <td className="py-3 px-4 font-medium text-foreground">{emp.name}</td>
                       <td className="py-3 px-4 font-mono text-xs text-muted-foreground">{emp.icNumber}</td>
                       <td className="py-3 px-4 text-muted-foreground">{emp.position}</td>
+                      <td className="py-3 px-4">
+                        <Select
+                          value={employeeRoleMap[emp.id] || "none"}
+                          onValueChange={async (val) => {
+                            const roleId = val === "none" ? null : val;
+                            await supabase.from("employees").update({ custom_role_id: roleId } as any).eq("id", emp.id);
+                            setEmployeeRoleMap((prev) => {
+                              const next = { ...prev };
+                              if (roleId) next[emp.id] = roleId;
+                              else delete next[emp.id];
+                              return next;
+                            });
+                            toast.success("Role updated");
+                          }}
+                        >
+                          <SelectTrigger className="h-7 text-xs w-32">
+                            <SelectValue placeholder="No role" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">No role</SelectItem>
+                            {customRoles.map((r) => (
+                              <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </td>
                       <td className="py-3 px-4 text-right font-mono text-foreground">{fmt(emp.basicSalary)}</td>
                       <td className="py-3 px-4 text-right font-mono text-foreground">{fmt(emp.allowances)}</td>
                       <td className="py-3 px-4 text-center">

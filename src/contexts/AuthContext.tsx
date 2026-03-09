@@ -34,6 +34,9 @@ const defaultPermissions: ModulePermissions = {
   payroll: true,
   payslips: true,
   settings: true,
+  attendance: true,
+  leave: true,
+  announcements: true,
 };
 
 const AuthContext = createContext<AuthContextType>({

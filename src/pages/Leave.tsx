@@ -66,28 +66,34 @@ const Leave = () => {
     if (!activeCompanyId) return;
     setLoading(true);
 
-    const [empRes, leaveRes] = await Promise.all([
-      supabase.from("employees").select("id, name, user_id").eq("company_id", activeCompanyId).eq("status", "ACTIVE"),
-      isAdmin
-        ? supabase.from("leave_requests").select("*").eq("company_id", activeCompanyId).order("created_at", { ascending: false }).limit(200)
-        : supabase.from("leave_requests").select("*").eq("company_id", activeCompanyId).eq("user_id", user!.id).order("created_at", { ascending: false }).limit(200),
-    ]);
-
+    // Fetch employees first to find the current user's employee record
+    const empRes = await supabase.from("employees").select("id, name, user_id, email").eq("company_id", activeCompanyId).eq("status", "ACTIVE");
     const emps = empRes.data || [];
     setEmployees(emps.map((e: any) => ({ id: e.id, name: e.name })));
 
     // Find the employee record linked to the current user (match by user_id first, then by email)
+    let foundEmployeeId: string | null = null;
     if (!isAdmin && user) {
       let myEmp = emps.find((e: any) => e.user_id === user.id);
       if (!myEmp && user.email) {
         myEmp = emps.find((e: any) => e.email && e.email.toLowerCase() === user.email!.toLowerCase());
       }
       if (myEmp) {
+        foundEmployeeId = myEmp.id;
         setMyEmployeeId(myEmp.id);
         setMyEmployeeName((myEmp as any).name);
         setFormEmployee(myEmp.id);
       }
     }
+
+    // Fetch leave requests — admins see all, normal users see only their own employee's requests
+    let leaveQuery = supabase.from("leave_requests").select("*").eq("company_id", activeCompanyId).order("created_at", { ascending: false }).limit(200);
+    if (!isAdmin && foundEmployeeId) {
+      leaveQuery = leaveQuery.eq("employee_id", foundEmployeeId);
+    } else if (!isAdmin) {
+      leaveQuery = leaveQuery.eq("user_id", user!.id);
+    }
+    const leaveRes = await leaveQuery;
 
     const empMap = new Map(emps.map((e: any) => [e.id, e.name]));
     setRequests((leaveRes.data || []).map((r: any) => ({ ...r, employee_name: empMap.get(r.employee_id) || "Unknown" })));

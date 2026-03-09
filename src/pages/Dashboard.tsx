@@ -3,14 +3,8 @@ import { StatCard } from "@/components/StatCard";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useState } from "react";
-<<<<<<< HEAD
-// import { supabase } from "@/integrations/supabase/client";
-import { getOne } from "@/firebase/firestore";
-import { Users, DollarSign, Building2, TrendingUp, Clock, Loader2 } from "lucide-react";
-=======
 import { supabase } from "@/integrations/supabase/client";
 import { Users, DollarSign, Building2, TrendingUp, Clock, Loader2, CalendarDays, Megaphone } from "lucide-react";
->>>>>>> origin/main
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { format } from "date-fns";
@@ -38,55 +32,16 @@ const Dashboard = () => {
 
   useEffect(() => {
     let cancelled = false;
-<<<<<<< HEAD
-
-    if (!activeCompanyId) {
-      setCompanyDisplayName("");
-      return;
-    }
-
-    // supabase
-    //   .from("companies")
-    //   .select("name")
-    //   .eq("id", activeCompanyId)
-    //   .single()
-    //   .then(({ data }) => {
-    //     if (!cancelled) {
-    //       setCompanyDisplayName(data?.name || "");
-    //     }
-    //   });
-    getOne<{ name: string }>("companies", activeCompanyId).then(({ data }) => {
-      if (!cancelled) {
-        setCompanyDisplayName(data?.name || "");
-      }
-    });
-
-=======
     if (!activeCompanyId) { setCompanyDisplayName(""); return; }
     supabase.from("companies").select("name").eq("id", activeCompanyId).single()
       .then(({ data }) => { if (!cancelled) setCompanyDisplayName(data?.name || ""); });
->>>>>>> origin/main
     return () => { cancelled = true; };
   }, [activeCompanyId]);
 
   useEffect(() => {
     if (user) {
-<<<<<<< HEAD
-      // supabase
-      //   .from("profiles")
-      //   .select("name")
-      //   .eq("id", user.id)
-      //   .single()
-      //   .then(({ data }) => {
-      //     setProfileName(data?.name || user.email?.split("@")[0] || "User");
-      //   });
-      getOne<{ name: string }>("profiles", user.id).then(({ data }) => {
-        setProfileName(data?.name || user.email?.split("@")[0] || "User");
-      });
-=======
       supabase.from("profiles").select("name").eq("id", user.id).single()
         .then(({ data }) => { setProfileName(data?.name || user.email?.split("@")[0] || "User"); });
->>>>>>> origin/main
     }
   }, [user]);
 
@@ -151,42 +106,6 @@ const Dashboard = () => {
           </p>
         </div>
 
-<<<<<<< HEAD
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard title="Active Employees" value={activeEmployees.length.toString()} subtitle={`${employees.length} total registered`} icon={Users} />
-          <StatCard title="Total Gross Pay" value={fmt(totalGross)} subtitle="This month" icon={DollarSign} trend={{ value: "2.3% vs last month", positive: true }} />
-          <StatCard title="Net Payable" value={fmt(totalNet)} subtitle="After deductions" icon={TrendingUp} />
-          <StatCard title="Employer Cost" value={fmt(totalEmployerCost)} subtitle="EPF + SOCSO + EIS" icon={Building2} />
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 bg-card border rounded-xl p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-foreground">Payroll Summary</h3>
-              <Badge variant={latestRun?.status === "FINALIZED" ? "default" : "secondary"}>
-                {latestRun?.status || "N/A"}
-              </Badge>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="table-header">
-                    <th className="text-left py-3 px-4 rounded-l-lg">Employee</th>
-                    <th className="text-left py-3 px-4">Position</th>
-                    <th className="text-right py-3 px-4">Gross</th>
-                    <th className="text-right py-3 px-4">Deductions</th>
-                    <th className="text-right py-3 px-4 rounded-r-lg">Net Pay</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {latestPayslips.map((ps) => (
-                    <tr key={ps.id} className="border-b border-border/50 last:border-0 hover:bg-muted/30 transition-colors">
-                      <td className="py-3 px-4 font-medium text-foreground">{ps.employee?.name}</td>
-                      <td className="py-3 px-4 text-muted-foreground">{ps.employee?.position}</td>
-                      <td className="py-3 px-4 text-right font-mono text-foreground">{fmt(ps.grossPay)}</td>
-                      <td className="py-3 px-4 text-right font-mono text-destructive">{fmt(ps.totalDeductions)}</td>
-                      <td className="py-3 px-4 text-right font-mono font-semibold text-foreground">{fmt(ps.netPay)}</td>
-=======
         {/* Stats Grid - only show payroll stats if user has access */}
         {canSee("payroll") && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -225,7 +144,6 @@ const Dashboard = () => {
                       <th className="text-right py-3 px-4">Gross</th>
                       <th className="text-right py-3 px-4">Deductions</th>
                       <th className="text-right py-3 px-4 rounded-r-lg">Net Pay</th>
->>>>>>> origin/main
                     </tr>
                   </thead>
                   <tbody>

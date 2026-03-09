@@ -79,7 +79,7 @@ export default function UserManagement() {
 
       permissions?.forEach((p) => {
         if (!permMap.has(p.user_id)) {
-          permMap.set(p.user_id, { employees: true, payroll: true, payslips: true, settings: true });
+          permMap.set(p.user_id, { employees: true, payroll: true, payslips: true, settings: true, attendance: true, leave: true, announcements: true });
         }
         const userPerms = permMap.get(p.user_id)!;
         if (MODULES.includes(p.module as Module)) {
@@ -107,6 +107,9 @@ export default function UserManagement() {
             payroll: true,
             payslips: true,
             settings: true,
+            attendance: true,
+            leave: true,
+            announcements: true,
           },
         }));
 

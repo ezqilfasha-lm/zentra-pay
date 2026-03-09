@@ -61,7 +61,7 @@ const Dashboard = () => {
       ? supabase.from("announcements").select("id, title, message, created_at").eq("company_id", activeCompanyId).order("created_at", { ascending: false }).limit(3).then(r => r)
       : Promise.resolve({ data: [] as any[] });
 
-    Promise.all(promises).then(([attRes, leaveRes, annRes]) => {
+    Promise.all([attPromise, leavePromise, annPromise]).then(([attRes, leaveRes, annRes]) => {
       setTodayAttendance(attRes.count || 0);
       setPendingLeaves(leaveRes.count || 0);
       const now = new Date();

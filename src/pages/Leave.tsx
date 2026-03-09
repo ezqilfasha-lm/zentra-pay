@@ -76,9 +76,12 @@ const Leave = () => {
     const emps = empRes.data || [];
     setEmployees(emps.map((e: any) => ({ id: e.id, name: e.name })));
 
-    // Find the employee record linked to the current user
+    // Find the employee record linked to the current user (match by user_id first, then by email)
     if (!isAdmin && user) {
-      const myEmp = emps.find((e: any) => e.user_id === user.id);
+      let myEmp = emps.find((e: any) => e.user_id === user.id);
+      if (!myEmp && user.email) {
+        myEmp = emps.find((e: any) => e.email && e.email.toLowerCase() === user.email!.toLowerCase());
+      }
       if (myEmp) {
         setMyEmployeeId(myEmp.id);
         setMyEmployeeName((myEmp as any).name);

@@ -204,6 +204,60 @@ const Dashboard = () => {
             </div>
           </div>
         </div>
+
+        {/* HR Quick Widgets */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="p-2 rounded-lg bg-primary/10">
+                  <Clock className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-foreground text-sm">Today's Attendance</h3>
+                  <p className="text-2xl font-bold text-foreground">{todayAttendance}</p>
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">Employees clocked in today</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="p-2 rounded-lg bg-warning/10">
+                  <CalendarDays className="h-5 w-5 text-warning" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-foreground text-sm">Pending Leave</h3>
+                  <p className="text-2xl font-bold text-foreground">{pendingLeaves}</p>
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">Requests awaiting approval</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-2 mb-3">
+                <Megaphone className="h-4 w-4 text-muted-foreground" />
+                <h3 className="font-semibold text-foreground text-sm">Recent Announcements</h3>
+              </div>
+              {announcements.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No announcements</p>
+              ) : (
+                <div className="space-y-2">
+                  {announcements.map((a) => (
+                    <div key={a.id} className="border-l-2 border-primary pl-3 py-1">
+                      <p className="text-xs font-medium text-foreground">{a.title}</p>
+                      <p className="text-[10px] text-muted-foreground">{format(new Date(a.created_at), "dd MMM yyyy")}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </AppLayout>
   );

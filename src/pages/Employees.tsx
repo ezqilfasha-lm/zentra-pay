@@ -404,7 +404,7 @@ const Employees = () => {
                 })}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="py-12 text-center text-muted-foreground">No employees found</td>
+                    <td colSpan={9} className="py-12 text-center text-muted-foreground">No employees found</td>
                   </tr>
                 )}
               </tbody>

@@ -53,26 +53,23 @@ const Announcements = () => {
 
     // Fetch all announcements ordered by created_at and then filter by company on the client.
     // This is more tolerant if existing documents use either company_id or companyId.
-    const { data } = await getWhere<Announcement>(
+    const { data, error } = await getWhere<Announcement>(
       "announcements",
       "company_id",
-      "!=",
-      null,
+      "==",
+      activeCompanyId,
       { field: "created_at", asc: false }
     );
 
   
- 
-    console.log("activeCompanyId",activeCompanyId);
-    console.log("data in announcements",data);
+    // console.log("error in announcements",error);
+    // console.log("activeCompanyId",activeCompanyId);
+    // console.log("data in announcements",data);
 
     // Filter out expired announcements for display
     const now = new Date();
-    const filteredByCompany = (data || []).filter((a: any) => {
-      const cid = (a as any).company_id ?? (a as any).companyId ?? null;
-      return cid === activeCompanyId;
-    });
-    const active = filteredByCompany.filter((a: any) => !a.expires_at || new Date(a.expires_at) > now);
+ 
+    const active = (data || []).filter((a: any) => !a.expires_at || new Date(a.expires_at) > now);
     setAnnouncements(active);
     setLoading(false);
   };

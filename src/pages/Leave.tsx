@@ -1,7 +1,8 @@
 import { AppLayout } from "@/components/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+// import { supabase } from "@/integrations/supabase/client";
+import { getWhere, insertOne, updateOne } from "@/firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -67,8 +68,8 @@ const Leave = () => {
     setLoading(true);
 
     // Fetch employees first to find the current user's employee record
-    const empRes = await supabase.from("employees").select("id, name, user_id, email").eq("company_id", activeCompanyId).eq("status", "ACTIVE");
-    const emps = empRes.data || [];
+    const { data: empData } = await getWhere<any>("employees", "company_id", "==", activeCompanyId);
+    const emps = (empData || []).filter((e) => e.status === "ACTIVE");
     setEmployees(emps.map((e: any) => ({ id: e.id, name: e.name })));
 
     // Find the employee record linked to the current user (match by user_id first, then by email)
@@ -87,16 +88,27 @@ const Leave = () => {
     }
 
     // Fetch leave requests — admins see all, normal users see only their own employee's requests
-    let leaveQuery = supabase.from("leave_requests").select("*").eq("company_id", activeCompanyId).order("created_at", { ascending: false }).limit(200);
+    const { data: leaveDataRaw } = await getWhere<any>(
+      "leave_requests",
+      "company_id",
+      "==",
+      activeCompanyId,
+      { field: "created_at", asc: false }
+    );
+    let leaves = leaveDataRaw || [];
     if (!isAdmin && foundEmployeeId) {
-      leaveQuery = leaveQuery.eq("employee_id", foundEmployeeId);
-    } else if (!isAdmin) {
-      leaveQuery = leaveQuery.eq("user_id", user!.id);
+      leaves = leaves.filter((r: any) => r.employee_id === foundEmployeeId);
+    } else if (!isAdmin && user) {
+      leaves = leaves.filter((r: any) => r.user_id === user.id);
     }
-    const leaveRes = await leaveQuery;
 
     const empMap = new Map(emps.map((e: any) => [e.id, e.name]));
-    setRequests((leaveRes.data || []).map((r: any) => ({ ...r, employee_name: empMap.get(r.employee_id) || "Unknown" })));
+    setRequests(
+      leaves.map((r: any) => ({
+        ...r,
+        employee_name: empMap.get(r.employee_id) || "Unknown",
+      }))
+    );
     setLoading(false);
   };
 
@@ -109,7 +121,7 @@ const Leave = () => {
     if (!user || !activeCompanyId || !employeeId || !formStart || !formEnd) return;
     setSubmitting(true);
 
-    const { error } = await supabase.from("leave_requests").insert({
+    const { error } = await insertOne("leave_requests", {
       company_id: activeCompanyId,
       employee_id: employeeId,
       user_id: user.id,
@@ -134,13 +146,13 @@ const Leave = () => {
 
   const handleApprove = async (id: string) => {
     if (!user) return;
-    const { error } = await supabase.from("leave_requests").update({ status: "approved", approved_by: user.id }).eq("id", id);
+    const { error } = await updateOne("leave_requests", id, { status: "approved", approved_by: user.id });
     if (!error) { toast({ title: "Leave Approved" }); fetchData(); }
   };
 
   const handleReject = async (id: string) => {
     if (!user) return;
-    const { error } = await supabase.from("leave_requests").update({ status: "rejected", approved_by: user.id }).eq("id", id);
+    const { error } = await updateOne("leave_requests", id, { status: "rejected", approved_by: user.id });
     if (!error) { toast({ title: "Leave Rejected" }); fetchData(); }
   };
 

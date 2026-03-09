@@ -1,7 +1,8 @@
 import { AppLayout } from "@/components/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+// import { supabase } from "@/integrations/supabase/client";
+import { getWhere, insertOne, updateOne } from "@/firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -41,11 +42,17 @@ const Attendance = () => {
     setLoading(true);
 
     const [empRes, logRes] = await Promise.all([
-      supabase.from("employees").select("id, name").eq("company_id", activeCompanyId).eq("status", "ACTIVE"),
-      supabase.from("attendance_logs").select("*").eq("company_id", activeCompanyId).order("clock_in", { ascending: false }).limit(200),
+      getWhere<any>("employees", "company_id", "==", activeCompanyId),
+      getWhere<any>(
+        "attendance_logs",
+        "company_id",
+        "==",
+        activeCompanyId,
+        { field: "clock_in", asc: false }
+      ),
     ]);
 
-    const emps = empRes.data || [];
+    const emps = (empRes.data || []).filter((e) => e.status === "ACTIVE");
     setEmployees(emps);
 
     const empMap = new Map(emps.map((e: any) => [e.id, e.name]));
@@ -67,22 +74,29 @@ const Attendance = () => {
 
     // Check if already clocked in today without clock out
     const today = format(new Date(), "yyyy-MM-dd");
-    const { data: existing } = await supabase
-      .from("attendance_logs")
-      .select("id")
-      .eq("employee_id", selectedEmployee)
-      .eq("company_id", activeCompanyId)
-      .gte("clock_in", `${today}T00:00:00`)
-      .is("clock_out", null)
-      .limit(1);
+    const { data: existingAll } = await getWhere<any>(
+      "attendance_logs",
+      "employee_id",
+      "==",
+      selectedEmployee
+    );
+    const todayStart = `${today}T00:00:00`;
+    const todayEnd = `${today}T23:59:59`;
+    const existing = (existingAll || []).filter(
+      (l) =>
+        l.company_id === activeCompanyId &&
+        l.clock_in >= todayStart &&
+        l.clock_in <= todayEnd &&
+        !l.clock_out
+    );
 
-    if (existing && existing.length > 0) {
+    if (existing.length > 0) {
       toast({ title: "Already clocked in", description: "This employee has an open clock-in for today.", variant: "destructive" });
       setClocking(false);
       return;
     }
 
-    const { error } = await supabase.from("attendance_logs").insert({
+    const { error } = await insertOne("attendance_logs", {
       company_id: activeCompanyId,
       employee_id: selectedEmployee,
       user_id: user.id,
@@ -104,10 +118,10 @@ const Attendance = () => {
     const clockIn = new Date(clockInTime);
     const totalHours = Math.round(((now.getTime() - clockIn.getTime()) / 3600000) * 100) / 100;
 
-    const { error } = await supabase
-      .from("attendance_logs")
-      .update({ clock_out: now.toISOString(), total_hours: totalHours })
-      .eq("id", logId);
+    const { error } = await updateOne("attendance_logs", logId, {
+      clock_out: now.toISOString(),
+      total_hours: totalHours,
+    });
 
     if (error) {
       toast({ title: "Error", description: error.message, variant: "destructive" });

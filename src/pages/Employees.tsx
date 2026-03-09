@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
+// import { supabase } from "@/integrations/supabase/client";
+import { getWhere, updateOne } from "@/firebase/firestore";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,22 +53,20 @@ const Employees = () => {
     fetchAll(activeCompanyId);
     // Fetch custom roles for this company
     if (activeCompanyId) {
-      supabase
-        .from("custom_roles")
-        .select("id, name, permissions")
-        .eq("company_id", activeCompanyId)
-        .order("name")
-        .then(({ data }) => setCustomRoles((data as CustomRoleOption[]) || []));
+      getWhere<CustomRoleOption>(
+        "custom_roles",
+        "company_id",
+        "==",
+        activeCompanyId,
+        { field: "name", asc: true }
+      ).then(({ data }) => setCustomRoles(data || []));
+
       // Fetch employee role assignments
-      supabase
-        .from("employees")
-        .select("id, custom_role_id")
-        .eq("company_id", activeCompanyId)
-        .then(({ data }) => {
-          const map: Record<string, string> = {};
-          data?.forEach((e: any) => { if (e.custom_role_id) map[e.id] = e.custom_role_id; });
-          setEmployeeRoleMap(map);
-        });
+      getWhere<any>("employees", "company_id", "==", activeCompanyId).then(({ data }) => {
+        const map: Record<string, string> = {};
+        (data || []).forEach((e: any) => { if (e.custom_role_id) map[e.id] = e.custom_role_id; });
+        setEmployeeRoleMap(map);
+      });
     }
   }, [activeCompanyId, fetchAll]);
 
@@ -353,7 +352,7 @@ const Employees = () => {
                           value={employeeRoleMap[emp.id] || "none"}
                           onValueChange={async (val) => {
                             const roleId = val === "none" ? null : val;
-                            await supabase.from("employees").update({ custom_role_id: roleId } as any).eq("id", emp.id);
+                            await updateOne("employees", emp.id, { custom_role_id: roleId });
                             setEmployeeRoleMap((prev) => {
                               const next = { ...prev };
                               if (roleId) next[emp.id] = roleId;

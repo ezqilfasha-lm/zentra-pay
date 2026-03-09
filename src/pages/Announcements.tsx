@@ -1,7 +1,8 @@
 import { AppLayout } from "@/components/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+// import { supabase } from "@/integrations/supabase/client";
+import { getWhere, insertOne, deleteOne } from "@/firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -50,16 +51,28 @@ const Announcements = () => {
     if (!activeCompanyId) return;
     setLoading(true);
 
-    const { data } = await supabase
-      .from("announcements")
-      .select("*")
-      .eq("company_id", activeCompanyId)
-      .order("created_at", { ascending: false })
-      .limit(100);
+    // Fetch all announcements ordered by created_at and then filter by company on the client.
+    // This is more tolerant if existing documents use either company_id or companyId.
+    const { data } = await getWhere<Announcement>(
+      "announcements",
+      "company_id",
+      "!=",
+      null,
+      { field: "created_at", asc: false }
+    );
+
+  
+ 
+    console.log("activeCompanyId",activeCompanyId);
+    console.log("data in announcements",data);
 
     // Filter out expired announcements for display
     const now = new Date();
-    const active = (data || []).filter((a: any) => !a.expires_at || new Date(a.expires_at) > now);
+    const filteredByCompany = (data || []).filter((a: any) => {
+      const cid = (a as any).company_id ?? (a as any).companyId ?? null;
+      return cid === activeCompanyId;
+    });
+    const active = filteredByCompany.filter((a: any) => !a.expires_at || new Date(a.expires_at) > now);
     setAnnouncements(active);
     setLoading(false);
   };
@@ -72,7 +85,7 @@ const Announcements = () => {
     if (!user || !activeCompanyId || !formTitle) return;
     setSubmitting(true);
 
-    const { error } = await supabase.from("announcements").insert({
+    const { error } = await insertOne("announcements", {
       company_id: activeCompanyId,
       title: formTitle,
       message: formMessage,
@@ -93,7 +106,7 @@ const Announcements = () => {
   };
 
   const handleDelete = async (id: string) => {
-    const { error } = await supabase.from("announcements").delete().eq("id", id);
+    const { error } = await deleteOne("announcements", id);
     if (!error) { toast({ title: "Announcement Deleted" }); fetchData(); }
   };
 

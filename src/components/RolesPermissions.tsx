@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
+// import { supabase } from "@/integrations/supabase/client";
+import { getMany, getWhere, insertOne, updateOne, deleteOne } from "@/firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -58,16 +59,27 @@ export function RolesPermissions() {
 
   const fetchRoles = useCallback(async () => {
     setLoading(true);
-    let query = supabase
-      .from("custom_roles")
-      .select("*")
-      .order("created_at", { ascending: true });
+    let data: CustomRole[] | null = null;
+    let error: Error | null = null;
 
     if (!isSuperAdmin && activeCompanyId) {
-      query = query.eq("company_id", activeCompanyId);
+      const res = await getWhere<CustomRole>(
+        "custom_roles",
+        "company_id",
+        "==",
+        activeCompanyId,
+        { field: "created_at", asc: true }
+      );
+      data = res.data || null;
+      error = res.error;
+    } else {
+      const res = await getMany<CustomRole>("custom_roles", {
+        orderByField: "created_at",
+        orderAsc: true,
+      });
+      data = res.data || null;
+      error = res.error;
     }
-
-    const { data, error } = await query;
     if (error) {
       toast.error("Failed to load roles");
     } else {
@@ -121,10 +133,10 @@ export function RolesPermissions() {
     const companyId = activeCompanyId!;
 
     if (editing) {
-      const { error } = await supabase
-        .from("custom_roles")
-        .update({ name: formName.trim(), permissions: formPerms })
-        .eq("id", editing.id);
+      const { error } = await updateOne("custom_roles", editing.id, {
+        name: formName.trim(),
+        permissions: formPerms,
+      });
       if (error) {
         toast.error(error.message.includes("unique") ? "Role name already exists" : "Failed to update role");
       } else {
@@ -133,9 +145,11 @@ export function RolesPermissions() {
         fetchRoles();
       }
     } else {
-      const { error } = await supabase
-        .from("custom_roles")
-        .insert({ company_id: companyId, name: formName.trim(), permissions: formPerms });
+      const { error } = await insertOne("custom_roles", {
+        company_id: companyId,
+        name: formName.trim(),
+        permissions: formPerms,
+      });
       if (error) {
         toast.error(error.message.includes("unique") ? "Role name already exists" : "Failed to create role");
       } else {
@@ -149,7 +163,7 @@ export function RolesPermissions() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    const { error } = await supabase.from("custom_roles").delete().eq("id", deleteTarget.id);
+    const { error } = await deleteOne("custom_roles", deleteTarget.id);
     if (error) {
       toast.error("Failed to delete role");
     } else {

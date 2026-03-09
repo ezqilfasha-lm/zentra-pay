@@ -27,6 +27,11 @@ const COLLECTIONS = {
   payroll_runs: "payroll_runs",
   payslips: "payslips",
   backups: "backups",
+  // Additional feature collections (not part of original Supabase schema but used in app):
+  attendance_logs: "attendance_logs",
+  leave_requests: "leave_requests",
+  announcements: "announcements",
+  custom_roles: "custom_roles",
 } as const;
 
 function col(name: keyof typeof COLLECTIONS): CollectionReference {
@@ -208,6 +213,11 @@ export async function getWhere<T = DocumentData>(
   value: unknown,
   orderByOpts?: { field: string; asc?: boolean }
 ): Promise<{ data: (T & { id: string })[]; error: Error | null }> {
+  console.log("getWhere collectionName",collectionName);
+  console.log("getWhere field",field);
+  console.log("getWhere op",op);
+  console.log("getWhere value",value);
+  console.log("getWhere orderByOpts",orderByOpts);
   return getMany(collectionName, {
     where: [field, op, value],
     orderByField: orderByOpts?.field,

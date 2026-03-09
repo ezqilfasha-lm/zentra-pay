@@ -277,29 +277,33 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
       const startDate = new Date(year, month - 1, 1);
       const endDate = new Date(year, month, 0, 23, 59, 59);
       
-      const { data: attendanceLogs } = await supabase
-        .from("attendance_logs")
-        .select("employee_id, total_hours")
-        .eq("company_id", companyId)
-        .gte("clock_in", startDate.toISOString())
-        .lte("clock_in", endDate.toISOString());
+      const { data: attendanceLogs } = await getWhere<any>(
+        "attendance_logs",
+        "company_id",
+        "==",
+        companyId
+      );
 
       // Calculate overtime hours per employee
       if (attendanceLogs) {
-        attendanceLogs.forEach((log) => {
-          const hours = Number(log.total_hours) || 0;
-          const overtime = Math.max(0, hours - overtimeThreshold);
-          const current = employeeOvertimeHours.get(log.employee_id) || 0;
-          employeeOvertimeHours.set(log.employee_id, current + overtime);
-        });
+        attendanceLogs
+          .filter((log) => log.clock_in >= startDate.toISOString() && log.clock_in <= endDate.toISOString())
+          .forEach((log) => {
+            const hours = Number(log.total_hours) || 0;
+            const overtime = Math.max(0, hours - overtimeThreshold);
+            const current = employeeOvertimeHours.get(log.employee_id) || 0;
+            employeeOvertimeHours.set(log.employee_id, current + overtime);
+          });
       }
     }
 
-    const { data: runData, error: runError } = await supabase
-      .from("payroll_runs")
-      .insert({ user_id: user.id, company_id: companyId, month, year, status: "DRAFT" } as any)
-      .select()
-      .single();
+    const { data: runData, error: runError } = await insertOne("payroll_runs", {
+      user_id: user.uid,
+      company_id: companyId,
+      month,
+      year,
+      status: "DRAFT",
+    } as any);
 
     if (runError || !runData) return null;
     const newRun = dbToPayrollRun(runData);

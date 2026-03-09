@@ -18,7 +18,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-const MODULES = ["employees", "payroll", "payslips", "settings"] as const;
+const MODULES = ["employees", "payroll", "payslips", "settings", "attendance", "leave", "announcements"] as const;
 type Module = (typeof MODULES)[number];
 
 const MODULE_LABELS: Record<Module, string> = {
@@ -26,6 +26,9 @@ const MODULE_LABELS: Record<Module, string> = {
   payroll: "Payroll",
   payslips: "Payslips",
   settings: "Settings",
+  attendance: "Attendance",
+  leave: "Leave",
+  announcements: "Announcements",
 };
 
 const ROLE_OPTIONS = ["admin", "moderator", "user"] as const;
@@ -76,7 +79,7 @@ export default function UserManagement() {
 
       permissions?.forEach((p) => {
         if (!permMap.has(p.user_id)) {
-          permMap.set(p.user_id, { employees: true, payroll: true, payslips: true, settings: true });
+          permMap.set(p.user_id, { employees: true, payroll: true, payslips: true, settings: true, attendance: true, leave: true, announcements: true });
         }
         const userPerms = permMap.get(p.user_id)!;
         if (MODULES.includes(p.module as Module)) {
@@ -104,6 +107,9 @@ export default function UserManagement() {
             payroll: true,
             payslips: true,
             settings: true,
+            attendance: true,
+            leave: true,
+            announcements: true,
           },
         }));
 

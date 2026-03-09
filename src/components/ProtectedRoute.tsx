@@ -6,7 +6,7 @@ import { ArrowLeft, ShieldX } from "lucide-react";
 interface ProtectedRouteProps {
   children: React.ReactNode;
   allowedRoles?: string[];
-  requiredModule?: "employees" | "payroll" | "payslips" | "settings";
+  requiredModule?: "employees" | "payroll" | "payslips" | "settings" | "attendance" | "leave" | "announcements";
 }
 
 export function ProtectedRoute({ children, allowedRoles, requiredModule }: ProtectedRouteProps) {

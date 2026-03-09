@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { supabase } from "@/integrations/supabase/client";
 import type { User, Session } from "@supabase/supabase-js";
 
-const MODULES = ["employees", "payroll", "payslips", "settings"] as const;
+const MODULES = ["employees", "payroll", "payslips", "settings", "attendance", "leave", "announcements"] as const;
 type Module = (typeof MODULES)[number];
 type ModulePermissions = Record<Module, boolean>;
 

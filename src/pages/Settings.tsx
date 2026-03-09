@@ -22,6 +22,7 @@ import { AlertTriangle, Save, Trash2, Loader2, Download, Database, RefreshCw, Up
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { RolesPermissions } from "@/components/RolesPermissions";
 
 interface Backup {
   id: string;
@@ -514,6 +515,9 @@ const Settings = () => {
             </DialogContent>
           </Dialog>
         </div>
+
+        {/* Roles & Permissions */}
+        <RolesPermissions />
 
         {/* Attendance & Overtime Integration */}
         <div className="bg-card border rounded-xl p-6">

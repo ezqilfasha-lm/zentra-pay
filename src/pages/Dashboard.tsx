@@ -4,14 +4,19 @@ import { usePayrollStore } from "@/stores/payrollStore";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Users, DollarSign, Building2, TrendingUp, Clock, Loader2 } from "lucide-react";
+import { Users, DollarSign, Building2, TrendingUp, Clock, Loader2, CalendarDays, Megaphone } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { format } from "date-fns";
 
 const Dashboard = () => {
   const { employees, payrollRuns, payslips, fetchAll, initialized, loading } = usePayrollStore();
   const { user, activeCompanyId } = useAuth();
   const [profileName, setProfileName] = useState<string>("");
   const [companyDisplayName, setCompanyDisplayName] = useState<string>("");
+  const [todayAttendance, setTodayAttendance] = useState(0);
+  const [pendingLeaves, setPendingLeaves] = useState(0);
+  const [announcements, setAnnouncements] = useState<{ id: string; title: string; message: string; created_at: string }[]>([]);
 
   useEffect(() => {
     fetchAll(activeCompanyId);
@@ -52,6 +57,23 @@ const Dashboard = () => {
         });
     }
   }, [user]);
+
+  // Fetch HR widgets data
+  useEffect(() => {
+    if (!activeCompanyId) return;
+    const today = format(new Date(), "yyyy-MM-dd");
+
+    Promise.all([
+      supabase.from("attendance_logs").select("id", { count: "exact" }).eq("company_id", activeCompanyId).gte("clock_in", `${today}T00:00:00`),
+      supabase.from("leave_requests").select("id", { count: "exact" }).eq("company_id", activeCompanyId).eq("status", "pending"),
+      supabase.from("announcements").select("id, title, message, created_at").eq("company_id", activeCompanyId).order("created_at", { ascending: false }).limit(3),
+    ]).then(([attRes, leaveRes, annRes]) => {
+      setTodayAttendance(attRes.count || 0);
+      setPendingLeaves(leaveRes.count || 0);
+      const now = new Date();
+      setAnnouncements((annRes.data || []).filter((a: any) => !a.expires_at || new Date(a.expires_at) > now));
+    });
+  }, [activeCompanyId]);
 
   const activeEmployees = employees.filter((e) => e.status === "ACTIVE");
   const latestRun = payrollRuns[payrollRuns.length - 1];

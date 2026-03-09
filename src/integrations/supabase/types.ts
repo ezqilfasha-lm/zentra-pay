@@ -163,6 +163,38 @@ export type Database = {
         }
         Relationships: []
       }
+      custom_roles: {
+        Row: {
+          company_id: string
+          created_at: string
+          id: string
+          name: string
+          permissions: Json
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          id?: string
+          name: string
+          permissions?: Json
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          id?: string
+          name?: string
+          permissions?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "custom_roles_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       employees: {
         Row: {
           allowances: number
@@ -170,6 +202,7 @@ export type Database = {
           company_id: string | null
           created_at: string
           custom_pay_items: Json | null
+          custom_role_id: string | null
           date_joined: string | null
           eis_number: string
           email: string | null
@@ -190,6 +223,7 @@ export type Database = {
           company_id?: string | null
           created_at?: string
           custom_pay_items?: Json | null
+          custom_role_id?: string | null
           date_joined?: string | null
           eis_number?: string
           email?: string | null
@@ -210,6 +244,7 @@ export type Database = {
           company_id?: string | null
           created_at?: string
           custom_pay_items?: Json | null
+          custom_role_id?: string | null
           date_joined?: string | null
           eis_number?: string
           email?: string | null
@@ -230,6 +265,13 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employees_custom_role_id_fkey"
+            columns: ["custom_role_id"]
+            isOneToOne: false
+            referencedRelation: "custom_roles"
             referencedColumns: ["id"]
           },
         ]

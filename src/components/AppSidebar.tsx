@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Calculator, FileText, Settings, LogOut, ShieldCheck, Building2 } from "lucide-react";
+import { LayoutDashboard, Users, Calculator, FileText, Settings, LogOut, ShieldCheck, Building2, Clock, CalendarDays, Megaphone } from "lucide-react";
 import zentraPayLogo from "@/assets/zentrapay-logo.png";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
@@ -22,8 +22,11 @@ import {
 const allItems = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard, module: null },
   { title: "Employees", url: "/employees", icon: Users, module: "employees" as const },
+  { title: "Attendance", url: "/attendance", icon: Clock, module: "attendance" as const },
+  { title: "Leave", url: "/leave", icon: CalendarDays, module: "leave" as const },
   { title: "Payroll", url: "/payroll", icon: Calculator, module: "payroll" as const },
   { title: "Payslips", url: "/payslips", icon: FileText, module: "payslips" as const },
+  { title: "Announcements", url: "/announcements", icon: Megaphone, module: "announcements" as const },
   { title: "Settings", url: "/settings", icon: Settings, module: "settings" as const },
 ];
 

@@ -4,14 +4,19 @@ import { usePayrollStore } from "@/stores/payrollStore";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Users, DollarSign, Building2, TrendingUp, Clock, Loader2 } from "lucide-react";
+import { Users, DollarSign, Building2, TrendingUp, Clock, Loader2, CalendarDays, Megaphone } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { format } from "date-fns";
 
 const Dashboard = () => {
   const { employees, payrollRuns, payslips, fetchAll, initialized, loading } = usePayrollStore();
   const { user, activeCompanyId } = useAuth();
   const [profileName, setProfileName] = useState<string>("");
   const [companyDisplayName, setCompanyDisplayName] = useState<string>("");
+  const [todayAttendance, setTodayAttendance] = useState(0);
+  const [pendingLeaves, setPendingLeaves] = useState(0);
+  const [announcements, setAnnouncements] = useState<{ id: string; title: string; message: string; created_at: string }[]>([]);
 
   useEffect(() => {
     fetchAll(activeCompanyId);
@@ -52,6 +57,23 @@ const Dashboard = () => {
         });
     }
   }, [user]);
+
+  // Fetch HR widgets data
+  useEffect(() => {
+    if (!activeCompanyId) return;
+    const today = format(new Date(), "yyyy-MM-dd");
+
+    Promise.all([
+      supabase.from("attendance_logs").select("id", { count: "exact" }).eq("company_id", activeCompanyId).gte("clock_in", `${today}T00:00:00`),
+      supabase.from("leave_requests").select("id", { count: "exact" }).eq("company_id", activeCompanyId).eq("status", "pending"),
+      supabase.from("announcements").select("id, title, message, created_at").eq("company_id", activeCompanyId).order("created_at", { ascending: false }).limit(3),
+    ]).then(([attRes, leaveRes, annRes]) => {
+      setTodayAttendance(attRes.count || 0);
+      setPendingLeaves(leaveRes.count || 0);
+      const now = new Date();
+      setAnnouncements((annRes.data || []).filter((a: any) => !a.expires_at || new Date(a.expires_at) > now));
+    });
+  }, [activeCompanyId]);
 
   const activeEmployees = employees.filter((e) => e.status === "ACTIVE");
   const latestRun = payrollRuns[payrollRuns.length - 1];
@@ -181,6 +203,60 @@ const Dashboard = () => {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* HR Quick Widgets */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="p-2 rounded-lg bg-primary/10">
+                  <Clock className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-foreground text-sm">Today's Attendance</h3>
+                  <p className="text-2xl font-bold text-foreground">{todayAttendance}</p>
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">Employees clocked in today</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="p-2 rounded-lg bg-warning/10">
+                  <CalendarDays className="h-5 w-5 text-warning" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-foreground text-sm">Pending Leave</h3>
+                  <p className="text-2xl font-bold text-foreground">{pendingLeaves}</p>
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">Requests awaiting approval</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-2 mb-3">
+                <Megaphone className="h-4 w-4 text-muted-foreground" />
+                <h3 className="font-semibold text-foreground text-sm">Recent Announcements</h3>
+              </div>
+              {announcements.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No announcements</p>
+              ) : (
+                <div className="space-y-2">
+                  {announcements.map((a) => (
+                    <div key={a.id} className="border-l-2 border-primary pl-3 py-1">
+                      <p className="text-xs font-medium text-foreground">{a.title}</p>
+                      <p className="text-[10px] text-muted-foreground">{format(new Date(a.created_at), "dd MMM yyyy")}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </div>
       </div>
     </AppLayout>

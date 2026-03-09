@@ -18,7 +18,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-const MODULES = ["employees", "payroll", "payslips", "settings"] as const;
+const MODULES = ["employees", "payroll", "payslips", "settings", "attendance", "leave", "announcements"] as const;
 type Module = (typeof MODULES)[number];
 
 const MODULE_LABELS: Record<Module, string> = {
@@ -26,6 +26,9 @@ const MODULE_LABELS: Record<Module, string> = {
   payroll: "Payroll",
   payslips: "Payslips",
   settings: "Settings",
+  attendance: "Attendance",
+  leave: "Leave",
+  announcements: "Announcements",
 };
 
 const ROLE_OPTIONS = ["admin", "moderator", "user"] as const;

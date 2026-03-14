@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/AppLayout";
-import { supabase } from "@/integrations/supabase/client";
+// import { supabase } from "@/integrations/supabase/client";
+import { getWhere, getMany, updateOne, setOne } from "@/firebase/firestore";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -57,21 +58,16 @@ export default function UserManagement() {
     setLoading(true);
     try {
       // Get profiles — scoped by company for non-super-admins
-      let profileQuery = supabase.from("profiles").select("id, name, email, company_id");
-      if (!isSuperAdmin && activeCompanyId) {
-        profileQuery = profileQuery.eq("company_id", activeCompanyId);
-      }
-      const { data: profiles, error: profilesError } = await profileQuery;
+      const profilePromise = !isSuperAdmin && activeCompanyId
+        ? getWhere<{ id: string; name: string; email: string; company_id: string | null }>("profiles", "company_id", "==", activeCompanyId)
+        : getMany<{ id: string; name: string; email: string; company_id: string | null }>("profiles");
+      const { data: profiles, error: profilesError } = await profilePromise;
       if (profilesError) throw profilesError;
 
-      const { data: roles, error: rolesError } = await supabase
-        .from("user_roles")
-        .select("user_id, role");
+      const { data: roles, error: rolesError } = await getMany<{ user_id: string; role: string }>("user_roles");
       if (rolesError) throw rolesError;
 
-      const { data: permissions, error: permError } = await supabase
-        .from("module_permissions")
-        .select("user_id, module, has_access");
+      const { data: permissions, error: permError } = await getMany<{ user_id: string; module: string; has_access: boolean }>("module_permissions");
       if (permError) throw permError;
 
       const roleMap = new Map(roles?.map((r) => [r.user_id, r.role]) ?? []);
@@ -90,9 +86,8 @@ export default function UserManagement() {
       const userList: UserWithPermissions[] = (profiles ?? [])
         .filter((p) => p.id !== user?.id)
         .filter((p) => {
-          // Super admin viewing: show users of the active company (or all if none selected)
           if (isSuperAdmin && activeCompanyId) {
-            return (p as any).company_id === activeCompanyId;
+            return p.company_id === activeCompanyId;
           }
           return true;
         })
@@ -101,7 +96,7 @@ export default function UserManagement() {
           email: p.email,
           name: p.name,
           role: roleMap.get(p.id) ?? "user",
-          companyId: (p as any).company_id,
+          companyId: p.company_id,
           permissions: permMap.get(p.id) ?? {
             employees: true,
             payroll: true,
@@ -150,29 +145,19 @@ export default function UserManagement() {
     setSaving(true);
     try {
       for (const u of users) {
-        // Save role
-        await supabase
-          .from("user_roles")
-          .update({ role: u.role as any })
-          .eq("user_id", u.id);
-
-        // Save company assignment
-        if (isSuperAdmin && u.companyId) {
-          await supabase
-            .from("profiles")
-            .update({ company_id: u.companyId } as any)
-            .eq("id", u.id);
+        // Save role — user_roles doc id may be user_id or composite; we need to find and update or use setOne with doc id = user_id
+        const { data: roleDoc } = await getWhere<{ id: string }>("user_roles", "user_id", "==", u.id);
+        if (roleDoc?.[0]) {
+          await updateOne("user_roles", roleDoc[0].id, { role: u.role });
         }
 
-        // Save module permissions
+        if (isSuperAdmin && u.companyId) {
+          await updateOne("profiles", u.id, { company_id: u.companyId });
+        }
+
         for (const mod of MODULES) {
-          const { error } = await supabase
-            .from("module_permissions")
-            .upsert(
-              { user_id: u.id, module: mod, has_access: u.permissions[mod] },
-              { onConflict: "user_id,module" }
-            );
-          if (error) throw error;
+          const docId = `${u.id}_${mod}`;
+          await setOne("module_permissions", docId, { user_id: u.id, module: mod, has_access: u.permissions[mod] });
         }
       }
       toast.success("User settings saved successfully");

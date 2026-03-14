@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+// import { supabase } from "@/integrations/supabase/client";
+import { callFunction } from "@/firebase/functions";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -51,18 +52,16 @@ export function CreateUserDialog({ onUserCreated }: CreateUserDialogProps) {
 
     setCreating(true);
     try {
-      const { data, error } = await supabase.functions.invoke("create-user", {
-        body: {
-          name: form.name,
-          email: form.email,
-          password: form.password,
-          role: form.role,
-          companyId: form.companyId || null,
-        },
+      const { data, error } = await callFunction("createUser", {
+        name: form.name,
+        email: form.email,
+        password: form.password,
+        role: form.role,
+        companyId: form.companyId || null,
       });
 
       if (error) throw error;
-      if (data?.error) throw new Error(data.error);
+      if (data && typeof data === "object" && "error" in data) throw new Error((data as { error: string }).error);
 
       toast.success(`User "${form.name}" created successfully`);
       resetForm();

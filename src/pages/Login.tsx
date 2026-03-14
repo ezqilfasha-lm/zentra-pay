@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+// import { supabase } from "@/integrations/supabase/client";
+import { signIn, signOut } from "@/firebase/auth";
+import { getAllOrdered, getWhereSingle, getOne } from "@/firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,7 +26,11 @@ export default function Login() {
   const { toast } = useToast();
 
   useEffect(() => {
-    supabase.from("companies").select("id, name").order("name").then(({ data }) => {
+    // supabase.from("companies").select("id, name").order("name").then(({ data }) => {
+    //   setCompanies(data || []);
+    //   setLoadingCompanies(false);
+    // });
+    getAllOrdered<Company>("companies", "name").then(({ data }) => {
       setCompanies(data || []);
       setLoadingCompanies(false);
     });
@@ -43,26 +49,47 @@ export default function Login() {
     const email = formData.get("email") as string;
     const password = formData.get("password") as string;
 
-    const { data: authData, error } = await supabase.auth.signInWithPassword({ email, password });
-    
+    // const { data: authData, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { user: authUser, error } = await signIn(email, password);
+
+    console.log("authUser", authUser);
+    console.log("error", error);
+
     if (error) {
       setLoading(false);
-      toast({ title: "Login failed", description: error.message, variant: "destructive" });
+      toast({ title: "Login failed", description: (error as Error).message, variant: "destructive" });
       return;
     }
 
-    // Verify user belongs to the selected company (super_admins bypass)
-    const userId = authData.user.id;
+    if (!authUser) {
+      setLoading(false);
+      return;
+    }
+
+    const userId = authUser.uid;
+
+    console.log("userId", userId);
+    // const [{ data: roleData }, { data: profileData }] = await Promise.all([
+    //   supabase.from("user_roles").select("role").eq("user_id", userId).single(),
+    //   supabase.from("profiles").select("company_id").eq("id", userId).single(),
+    // ]);
     const [{ data: roleData }, { data: profileData }] = await Promise.all([
-      supabase.from("user_roles").select("role").eq("user_id", userId).single(),
-      supabase.from("profiles").select("company_id").eq("id", userId).single(),
+      getWhereSingle<{ role: string }>("user_roles", "user_id", userId),
+      getOne<{ company_id: string | null }>("profiles", userId),
     ]);
+
+    console.log("profileData", profileData);
+    console.log("roleData", roleData);
+
 
     const userRole = roleData?.role;
     const userCompanyId = (profileData as any)?.company_id;
 
+    console.log("userRole", userRole);
+    console.log("userCompanyId", userCompanyId);
+    console.log("selectedCompanyId", selectedCompanyId);
+
     if (userRole === "super_admin") {
-      // Super admin can log into any company — store the selected one
       localStorage.setItem("zentrapay_active_company", selectedCompanyId);
       setLoading(false);
       navigate("/");
@@ -70,7 +97,7 @@ export default function Login() {
     }
 
     if (userCompanyId !== selectedCompanyId) {
-      await supabase.auth.signOut();
+      await signOut();
       setLoading(false);
       toast({
         title: "Access denied",

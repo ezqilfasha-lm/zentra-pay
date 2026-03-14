@@ -1,6 +1,18 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import type { User, Session } from "@supabase/supabase-js";
+// import { supabase } from "@/integrations/supabase/client";
+// import type { User, Session } from "@supabase/supabase-js";
+import {
+  onAuthStateChanged,
+  signOut as firebaseSignOut,
+  getSession,
+  type FirebaseUser,
+} from "@/firebase/auth";
+import {
+  getWhereSingle,
+  getWhere,
+  getAllOrdered,
+  getOne,
+} from "@/firebase/firestore";
 
 const MODULES = ["employees", "payroll", "payslips", "settings", "attendance", "leave", "announcements"] as const;
 type Module = (typeof MODULES)[number];
@@ -12,6 +24,10 @@ interface Company {
   registration_number: string;
   address: string;
 }
+
+/** Adapter so components can use user.id (Firebase uses user.uid). */
+export type User = FirebaseUser & { id: string };
+export type Session = { user: User; access_token: string };
 
 interface AuthContextType {
   user: User | null;
@@ -58,22 +74,23 @@ const AuthContext = createContext<AuthContextType>({
 export const useAuth = () => useContext(AuthContext);
 
 async function fetchRoleAndPermissions(userId: string) {
-  const { data: roleData } = await supabase
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId)
-    .single();
-
+  // const { data: roleData } = await supabase
+  //   .from("user_roles")
+  //   .select("role")
+  //   .eq("user_id", userId)
+  //   .single();
+  const { data: roleData } = await getWhereSingle<{ role: string }>("user_roles", "user_id", userId);
   const role = roleData?.role ?? "user";
 
   if (role === "super_admin" || role === "admin") {
     return { role, permissions: { ...defaultPermissions } };
   }
 
-  const { data: perms } = await supabase
-    .from("module_permissions")
-    .select("module, has_access")
-    .eq("user_id", userId);
+  // const { data: perms } = await supabase
+  //   .from("module_permissions")
+  //   .select("module, has_access")
+  //   .eq("user_id", userId);
+  const { data: perms } = await getWhere<{ module: string; has_access: boolean }>("module_permissions", "user_id", "==", userId);
 
   const permissions = { ...defaultPermissions };
   perms?.forEach((p) => {
@@ -98,30 +115,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isSuperAdmin = role === "super_admin";
 
   const loadCompanies = async () => {
-    const { data } = await supabase.from("companies").select("*").order("name");
-    setCompanies((data as Company[]) || []);
+    // const { data } = await supabase.from("companies").select("*").order("name");
+    const { data } = await getAllOrdered<Company>("companies", "name");
+    setCompanies(data || []);
   };
 
   const loadUserData = async (userId: string) => {
-    const [{ role, permissions }, profileRes] = await Promise.all([
+    // const [{ role, permissions }, profileRes] = await Promise.all([
+    //   fetchRoleAndPermissions(userId),
+    //   supabase.from("profiles").select("company_id").eq("id", userId).single(),
+    // ]);
+    const [rolePerms, profileRes] = await Promise.all([
       fetchRoleAndPermissions(userId),
-      supabase.from("profiles").select("company_id").eq("id", userId).single(),
+      getOne<{ company_id: string | null }>("profiles", userId),
     ]);
+    const { role: roleVal, permissions } = rolePerms;
 
-    setRole(role);
+    setRole(roleVal);
     setModulePermissions(permissions);
 
     const userCompanyId = (profileRes.data as any)?.company_id || null;
     setCompanyId(userCompanyId);
 
-    // Use localStorage company (set during login) as the active company
     const storedCompany = localStorage.getItem("zentrapay_active_company");
 
-    if (role === "super_admin") {
+    if (roleVal === "super_admin") {
       await loadCompanies();
       setActiveCompanyId(storedCompany || userCompanyId);
     } else {
-      // Regular users always use their own company
       setActiveCompanyId(userCompanyId);
     }
 
@@ -130,8 +151,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshPermissions = async () => {
     if (user) {
-      const { role, permissions } = await fetchRoleAndPermissions(user.id);
-      setRole(role);
+      const { role: roleVal, permissions } = await fetchRoleAndPermissions(user.id);
+      setRole(roleVal);
       setModulePermissions(permissions);
     }
   };
@@ -147,40 +168,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-
-        if (session?.user) {
-          setTimeout(() => loadUserData(session.user.id), 0);
-        } else {
-          setRole(null);
-          setModulePermissions(defaultPermissions);
-          setCompanyId(null);
-          setActiveCompanyId(null);
-          setCompanies([]);
-          setLoading(false);
-        }
-      }
-    );
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        loadUserData(session.user.id);
+    const unsubscribe = onAuthStateChanged(async (firebaseUser) => {
+      if (firebaseUser) {
+        const u: User = { ...firebaseUser, id: firebaseUser.uid };
+        setUser(u);
+        const sess = await getSession();
+        setSession(sess.user && sess.access_token ? { user: { ...sess.user, id: sess.user.uid }, access_token: sess.access_token } : null);
+        setTimeout(() => loadUserData(firebaseUser.uid), 0);
       } else {
+        setSession(null);
+        setUser(null);
+        setRole(null);
+        setModulePermissions(defaultPermissions);
+        setCompanyId(null);
+        setActiveCompanyId(null);
+        setCompanies([]);
         setLoading(false);
       }
     });
 
-    return () => subscription.unsubscribe();
+    getSession().then(({ user: u, access_token }) => {
+      if (u && access_token) {
+        setUser({ ...u, id: u.uid });
+        setSession({ user: { ...u, id: u.uid }, access_token });
+        loadUserData(u.uid);
+      }
+    });
+
+    return () => unsubscribe();
   }, []);
 
   const signOut = async () => {
     localStorage.removeItem("zentrapay_active_company");
-    await supabase.auth.signOut();
+    await firebaseSignOut();
     setUser(null);
     setSession(null);
     setRole(null);

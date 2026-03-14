@@ -3,7 +3,8 @@ import { StatCard } from "@/components/StatCard";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+// import { supabase } from "@/integrations/supabase/client";
+import { getOne, getWhere } from "@/firebase/firestore";
 import { Users, DollarSign, Building2, TrendingUp, Clock, Loader2, CalendarDays, Megaphone } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -33,15 +34,21 @@ const Dashboard = () => {
   useEffect(() => {
     let cancelled = false;
     if (!activeCompanyId) { setCompanyDisplayName(""); return; }
-    supabase.from("companies").select("name").eq("id", activeCompanyId).single()
-      .then(({ data }) => { if (!cancelled) setCompanyDisplayName(data?.name || ""); });
+    getOne<{ name: string }>("companies", activeCompanyId)
+      .then(({ data }) => {
+        if (!cancelled) {
+          setCompanyDisplayName(data?.name || "");
+        }
+      });
     return () => { cancelled = true; };
   }, [activeCompanyId]);
 
   useEffect(() => {
     if (user) {
-      supabase.from("profiles").select("name").eq("id", user.id).single()
-        .then(({ data }) => { setProfileName(data?.name || user.email?.split("@")[0] || "User"); });
+      getOne<{ name: string }>("profiles", user.id)
+        .then(({ data }) => {
+          setProfileName(data?.name || user.email?.split("@")[0] || "User");
+        });
     }
   }, [user]);
 
@@ -50,22 +57,37 @@ const Dashboard = () => {
     const today = format(new Date(), "yyyy-MM-dd");
 
     const attPromise = canSee("attendance")
-      ? supabase.from("attendance_logs").select("id", { count: "exact" }).eq("company_id", activeCompanyId).gte("clock_in", `${today}T00:00:00`).then(r => r)
-      : Promise.resolve({ count: 0, data: null });
+      ? getWhere<any>("attendance_logs", "company_id", "==", activeCompanyId)
+      : Promise.resolve({ data: [] as any[], error: null });
 
     const leavePromise = canSee("leave")
-      ? supabase.from("leave_requests").select("id", { count: "exact" }).eq("company_id", activeCompanyId).eq("status", "pending").then(r => r)
-      : Promise.resolve({ count: 0, data: null });
+      ? getWhere<any>("leave_requests", "company_id", "==", activeCompanyId)
+      : Promise.resolve({ data: [] as any[], error: null });
 
     const annPromise = canSee("announcements")
-      ? supabase.from("announcements").select("id, title, message, created_at").eq("company_id", activeCompanyId).order("created_at", { ascending: false }).limit(3).then(r => r)
-      : Promise.resolve({ data: [] as any[] });
+      ? getWhere<any>("announcements", "company_id", "==", activeCompanyId)
+      : Promise.resolve({ data: [] as any[], error: null });
 
     Promise.all([attPromise, leavePromise, annPromise]).then(([attRes, leaveRes, annRes]) => {
-      setTodayAttendance(attRes.count || 0);
-      setPendingLeaves(leaveRes.count || 0);
+      const todayStart = `${today}T00:00:00`;
+      const todayEnd = `${today}T23:59:59`;
+
+      const attData = attRes.data || [];
+      setTodayAttendance(
+        attData.filter((a: any) => a.clock_in >= todayStart && a.clock_in <= todayEnd).length
+      );
+
+      const leaveData = leaveRes.data || [];
+      setPendingLeaves(leaveData.filter((l: any) => l.status === "pending").length);
+
       const now = new Date();
-      setAnnouncements((annRes.data || []).filter((a: any) => !a.expires_at || new Date(a.expires_at) > now));
+      const annData = (annRes.data || []) as any[];
+      setAnnouncements(
+        annData
+          .filter((a) => !a.expires_at || new Date(a.expires_at) > now)
+          .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+          .slice(0, 3)
+      );
     });
   }, [activeCompanyId, role, modulePermissions]);
 
@@ -111,7 +133,6 @@ const Dashboard = () => {
   return (
     <AppLayout title="Dashboard">
       <div className="space-y-8 animate-fade-in">
-        {/* Welcome */}
         <div>
           <h2 className="text-2xl font-bold text-foreground">Welcome back, {profileName} 👋</h2>
           <p className="text-sm text-muted-foreground mt-1">

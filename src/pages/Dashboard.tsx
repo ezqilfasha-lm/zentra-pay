@@ -74,6 +74,20 @@ const Dashboard = () => {
   const latestPayslips = payslips.filter((p) => p.payrollRunId === latestRun?.id);
 
   const totalGross = latestPayslips.reduce((s, p) => s + p.grossPay, 0);
+  const todaysMonth = new Date().getMonth() + 1;
+  const todaysYear = new Date().getFullYear();
+  const previousMonth = (todaysMonth - 1) > 0 ? todaysMonth - 1 : 12;
+  const previousYear = previousMonth > 0 ? todaysYear : todaysYear - 1;
+  const previousRun = payrollRuns.length > 1 ? payrollRuns.find((r) => r.month === previousMonth && r.year === previousYear) : undefined;
+  const previousPayslips = previousRun ? payslips.filter((p) => p.payrollRunId === previousRun.id) : [];
+  const previousTotalGross = previousPayslips.reduce((s, p) => s + p.grossPay, 0);
+  const grossTrend =
+    previousRun && previousTotalGross > 0
+      ? {
+          value: `${Math.abs(((totalGross - previousTotalGross) / previousTotalGross) * 100).toFixed(1)}% vs last month`,
+          positive: totalGross >= previousTotalGross,
+        }
+      : undefined;
   const totalNet = latestPayslips.reduce((s, p) => s + p.netPay, 0);
   const totalDeductions = latestPayslips.reduce((s, p) => s + p.totalDeductions, 0);
   const totalEmployerCost = latestPayslips.reduce(
@@ -111,9 +125,9 @@ const Dashboard = () => {
         {canSee("payroll") && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {canSee("employees") && (
-              <StatCard title="Active Employees" value={activeEmployees.length.toString()} subtitle={`${employees.length} total registered`} icon={Users} />
+                <StatCard title="Active Employees" value={activeEmployees.length.toString()} subtitle={`${employees.length} total registered`} icon={Users} />
             )}
-            <StatCard title="Total Gross Pay" value={fmt(totalGross)} subtitle="This month" icon={DollarSign} trend={{ value: "2.3% vs last month", positive: true }} />
+            <StatCard title="Total Gross Pay" value={fmt(totalGross)} subtitle="This month" icon={DollarSign} trend={grossTrend} />
             <StatCard title="Net Payable" value={fmt(totalNet)} subtitle="After deductions" icon={TrendingUp} />
             <StatCard title="Employer Cost" value={fmt(totalEmployerCost)} subtitle="EPF + SOCSO + EIS" icon={Building2} />
           </div>

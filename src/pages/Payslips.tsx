@@ -4,7 +4,7 @@ import { AppLayout } from "@/components/AppLayout";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Download, Eye, ArrowLeft, Share2, Copy, Check, Mail, Send, Loader2 } from "lucide-react";
+import { Download, Eye, ArrowLeft, Share2, Copy, Check, Mail, Send, Loader2, Lock } from "lucide-react";
 import { PayslipDocument } from "@/components/PayslipDocument";
 import type { Payslip } from "@/domain/types";
 import html2canvas from "html2canvas";
@@ -16,6 +16,7 @@ import { getOne } from "@/firebase/firestore";
 import { uploadFile, getDownloadUrlForPath } from "@/firebase/storage";
 import { callFunction } from "@/firebase/functions";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -29,7 +30,7 @@ async function getPublicPdfUrl(payslipId: string): Promise<string> {
 }
 
 const Payslips = () => {
-  const { payrollRuns, payslips, fetchAll, initialized, loading } = usePayrollStore();
+  const { payrollRuns, payslips, fetchAll, finalizePayrollRun, initialized, loading } = usePayrollStore();
   const [searchParams] = useSearchParams();
   const [selectedRun, setSelectedRun] = useState("");
   const [selectedPayslip, setSelectedPayslip] = useState<Payslip | null>(null);
@@ -43,6 +44,8 @@ const Payslips = () => {
   const [companyRegistration, setCompanyRegistration] = useState("");
   const [companyAddress, setCompanyAddress] = useState("");
   const [uploadedPdfUrl, setUploadedPdfUrl] = useState<string | null>(null);
+  const [finalizeConfirmOpen, setFinalizeConfirmOpen] = useState(false);
+  const [isFinalizing, setIsFinalizing] = useState(false);
   const payslipRef = useRef<HTMLDivElement>(null);
 
   const { activeCompanyId } = useAuth();
@@ -207,6 +210,20 @@ const Payslips = () => {
     }
   }, [selectedPayslip, emailAddress, companyName, run, ensurePdfUploaded, uploadedPdfUrl]);
 
+  const handleFinalizeConfirm = useCallback(async () => {
+    if (!selectedRun || !run) return;
+    setIsFinalizing(true);
+    try {
+      await finalizePayrollRun(selectedRun);
+      toast.success("Payroll finalized. Payslips are now locked.");
+      setFinalizeConfirmOpen(false);
+    } catch {
+      toast.error("Failed to finalize payroll");
+    } finally {
+      setIsFinalizing(false);
+    }
+  }, [selectedRun, run, finalizePayrollRun]);
+
   if (loading && !initialized) {
     return (
       <AppLayout title="Payslips">
@@ -309,7 +326,7 @@ const Payslips = () => {
   return (
     <AppLayout title="Payslips">
       <div className="space-y-6 animate-fade-in">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
           <div className="w-64">
             <Select value={selectedRun} onValueChange={setSelectedRun}>
               <SelectTrigger><SelectValue placeholder="Select payroll run" /></SelectTrigger>
@@ -320,6 +337,16 @@ const Payslips = () => {
               </SelectContent>
             </Select>
           </div>
+          {selectedRun && (
+            <Button
+              variant="default"
+              onClick={() => setFinalizeConfirmOpen(true)}
+              disabled={!run || run.status === "FINALIZED"}
+            >
+              <Lock className="h-4 w-4 mr-2" />
+              {run?.status === "FINALIZED" ? "Finalized" : "Finalize Payroll"}
+            </Button>
+          )}
         </div>
 
         <div className="bg-card border rounded-xl overflow-hidden">
@@ -355,6 +382,24 @@ const Payslips = () => {
             </tbody>
           </table>
         </div>
+
+        <AlertDialog open={finalizeConfirmOpen} onOpenChange={setFinalizeConfirmOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Finalize payroll?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to finalize the payroll for {run ? `${monthNames[run.month]} ${run.year}` : "this month"}? Payslips will be locked and cannot be edited.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isFinalizing}>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={(e) => { e.preventDefault(); handleFinalizeConfirm(); }} disabled={isFinalizing}>
+                {isFinalizing ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Lock className="h-4 w-4 mr-2" />}
+                {isFinalizing ? "Finalizing..." : "Finalize"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </AppLayout>
   );

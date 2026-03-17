@@ -83,9 +83,12 @@ const Employees = () => {
 
   const filtered = employees.filter(
     (e) =>
-      e.name.toLowerCase().includes(search.toLowerCase()) ||
-      e.position.toLowerCase().includes(search.toLowerCase()) ||
-      e.icNumber.includes(search)
+      !e.deleted &&
+      (
+        e.name.toLowerCase().includes(search.toLowerCase()) ||
+        e.position.toLowerCase().includes(search.toLowerCase()) ||
+        e.icNumber.includes(search)
+      )
   );
 
   const [form, setForm] = useState({

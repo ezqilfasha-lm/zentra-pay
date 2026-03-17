@@ -18,6 +18,17 @@ export function PayslipDocument({ payslip, month, year, shareUrl, companyName = 
   const [qrUrl, setQrUrl] = useState("");
   const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
   const emp = payslip.employee;
+  // Keep the original name if available (live or snapshot); avoid replacing it with "Former employee".
+  const name = emp?.name ?? payslip.employeeNameSnapshot ?? "";
+  const ic = emp?.icNumber ?? payslip.employeeIcNumberSnapshot ?? "";
+  // If employee is soft-deleted, or only snapshot exists, show position as "Former employee"
+  const hasLiveEmployee = !!emp;
+  const isDeleted = !!emp?.deleted;
+  const position = (isDeleted || (!hasLiveEmployee && (payslip.employeeNameSnapshot || payslip.employeePositionSnapshot)))
+    ? "Former employee"
+    : (emp?.position ?? payslip.employeePositionSnapshot ?? "");
+  const epf = emp?.epfNumber ?? payslip.employeeEpfNumberSnapshot ?? "";
+  const socso = emp?.socsoNumber ?? payslip.employeeSocsoNumberSnapshot ?? "";
 
   useEffect(() => {
     // If a share URL is provided, QR encodes that URL for direct PDF download
@@ -29,10 +40,10 @@ export function PayslipDocument({ payslip, month, year, shareUrl, companyName = 
       `Company: ${companyName}`,
       `Reg: ${companyRegistration}`,
       ``,
-      `Employee: ${emp?.name}`,
-      `IC: ${emp?.icNumber}`,
-      `Position: ${emp?.position}`,
-      `EPF No: ${emp?.epfNumber}`,
+      `Employee: ${name}`,
+      `IC: ${ic}`,
+      `Position: ${position}`,
+      `EPF No: ${epf}`,
       ``,
       `--- EARNINGS ---`,
       `Basic Salary: RM ${payslip.earnings.basicSalary.toFixed(2)}`,
@@ -54,12 +65,12 @@ export function PayslipDocument({ payslip, month, year, shareUrl, companyName = 
 
     QRCode.toDataURL(qrContent, { width: 200, margin: 1, errorCorrectionLevel: shareUrl ? "M" : "L" }).then(setQrUrl).catch(() => {
       const compact = [
-        `${emp?.name} | ${monthNames[month]} ${year}`,
+        `${name} | ${monthNames[month]} ${year}`,
         `Net: RM ${payslip.netPay.toFixed(2)}`,
       ].join('\n');
       QRCode.toDataURL(compact, { width: 200, margin: 1 }).then(setQrUrl);
     });
-  }, [payslip, month, year, companyName, companyRegistration, emp, shareUrl]);
+  }, [payslip, month, year, companyName, companyRegistration, name, ic, position, epf, shareUrl]);
 
   return (
     <div style={{ width: 794, padding: 40, backgroundColor: "#ffffff", fontFamily: "Inter, system-ui, sans-serif", color: "#1a1a2e" }}>
@@ -81,23 +92,23 @@ export function PayslipDocument({ payslip, month, year, shareUrl, companyName = 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 16, marginBottom: 28, padding: 16, backgroundColor: "#f8f9fb", borderRadius: 8 }}>
         <div>
           <p style={{ fontSize: 10, color: "#888", margin: 0, textTransform: "uppercase", letterSpacing: 1 }}>Employee Name</p>
-          <p style={{ fontSize: 14, fontWeight: 600, margin: "2px 0 0" }}>{emp?.name}</p>
+          <p style={{ fontSize: 14, fontWeight: 600, margin: "2px 0 0" }}>{name}</p>
         </div>
         <div>
           <p style={{ fontSize: 10, color: "#888", margin: 0, textTransform: "uppercase", letterSpacing: 1 }}>IC Number</p>
-          <p style={{ fontSize: 13, fontWeight: 500, margin: "2px 0 0", fontFamily: "JetBrains Mono, monospace" }}>{emp?.icNumber}</p>
+          <p style={{ fontSize: 13, fontWeight: 500, margin: "2px 0 0", fontFamily: "JetBrains Mono, monospace" }}>{ic}</p>
         </div>
         <div>
           <p style={{ fontSize: 10, color: "#888", margin: 0, textTransform: "uppercase", letterSpacing: 1 }}>Position</p>
-          <p style={{ fontSize: 13, margin: "2px 0 0" }}>{emp?.position}</p>
+          <p style={{ fontSize: 13, margin: "2px 0 0" }}>{position}</p>
         </div>
         <div>
           <p style={{ fontSize: 10, color: "#888", margin: 0, textTransform: "uppercase", letterSpacing: 1 }}>EPF No.</p>
-          <p style={{ fontSize: 13, fontFamily: "JetBrains Mono, monospace", margin: "2px 0 0" }}>{emp?.epfNumber}</p>
+          <p style={{ fontSize: 13, fontFamily: "JetBrains Mono, monospace", margin: "2px 0 0" }}>{epf}</p>
         </div>
         <div>
           <p style={{ fontSize: 10, color: "#888", margin: 0, textTransform: "uppercase", letterSpacing: 1 }}>SOCSO No.</p>
-          <p style={{ fontSize: 13, fontFamily: "JetBrains Mono, monospace", margin: "2px 0 0" }}>{emp?.socsoNumber}</p>
+          <p style={{ fontSize: 13, fontFamily: "JetBrains Mono, monospace", margin: "2px 0 0" }}>{socso}</p>
         </div>
       </div>
 

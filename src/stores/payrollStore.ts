@@ -31,6 +31,7 @@ function dbToEmployee(row: any): Employee {
     allowances: Number(row.allowances),
     dateJoined: row.date_joined || "",
     status: row.status,
+    deleted: row.deleted || false,
     customPayItems: row.custom_pay_items as CustomPayItem[] | undefined,
     createdAt: row.created_at,
   };
@@ -53,6 +54,11 @@ function dbToPayslip(row: any, employee?: Employee): Payslip {
     payrollRunId: row.payroll_run_id,
     employeeId: row.employee_id,
     employee,
+    employeeNameSnapshot: row.employee_name_snapshot,
+    employeeIcNumberSnapshot: row.employee_ic_number_snapshot,
+    employeePositionSnapshot: row.employee_position_snapshot,
+    employeeEpfNumberSnapshot: row.employee_epf_number_snapshot,
+    employeeSocsoNumberSnapshot: row.employee_socso_number_snapshot,
     earnings: row.earnings,
     deductions: row.deductions,
     employerContributions: row.employer_contributions,
@@ -202,6 +208,7 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
       allowances: emp.allowances,
       date_joined: emp.dateJoined || null,
       status: emp.status,
+      deleted: false,
       custom_pay_items: (emp.customPayItems || []) as any,
     });
 
@@ -225,6 +232,7 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     if (updates.allowances !== undefined) dbUpdates.allowances = updates.allowances;
     if (updates.dateJoined !== undefined) dbUpdates.date_joined = updates.dateJoined || null;
     if (updates.status !== undefined) dbUpdates.status = updates.status;
+    if (updates.deleted !== undefined) dbUpdates.deleted = updates.deleted;
     if (updates.customPayItems !== undefined) dbUpdates.custom_pay_items = updates.customPayItems;
 
     const { error } = await updateOne("employees", id, dbUpdates);
@@ -241,9 +249,14 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
   },
 
   deleteEmployee: async (id) => {
-    const { error } = await deleteOne("employees", id);
+    // Soft delete: mark employee as deleted and terminated instead of removing the record.
+    const { error } = await updateOne("employees", id, { deleted: true, status: "TERMINATED" as any });
     if (!error) {
-      set((s) => ({ employees: s.employees.filter((e) => e.id !== id) }));
+      set((s) => ({
+        employees: s.employees.map((e) =>
+          e.id === id ? { ...e, deleted: true, status: "TERMINATED" } : e
+        ),
+      }));
     }
   },
 
@@ -263,7 +276,8 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     if (!user) return null;
 
     const { employees, statutoryConfig } = get();
-    const activeEmployees = employees.filter((e) => e.status === "ACTIVE");
+    // Only include active, non-deleted employees in new payroll runs.
+    const activeEmployees = employees.filter((e) => e.status === "ACTIVE" && !e.deleted);
 
     // Check if attendance-based overtime is enabled
     const overtimeEnabled = (statutoryConfig as any).attendanceOvertimeEnabled || false;
@@ -331,6 +345,11 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
         company_id: companyId,
         payroll_run_id: newRun.id,
         employee_id: emp.id,
+        employee_name_snapshot: emp.name,
+        employee_ic_number_snapshot: emp.icNumber,
+        employee_position_snapshot: emp.position,
+        employee_epf_number_snapshot: emp.epfNumber,
+        employee_socso_number_snapshot: emp.socsoNumber,
         earnings: result.earnings as any,
         deductions: result.deductions as any,
         employer_contributions: result.employerContributions as any,
@@ -378,7 +397,7 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     if (!user) return null;
 
     const { employees, statutoryConfig, payrollRuns, payslips } = get();
-    const emp = employees.find((e) => e.id === employeeId);
+    const emp = employees.find((e) => e.id === employeeId && !e.deleted);
     if (!emp) return null;
 
     let run = payrollRuns.find((r) => r.month === month && r.year === year && r.companyId === companyId);
@@ -404,6 +423,11 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
       company_id: companyId,
       payroll_run_id: run.id,
       employee_id: emp.id,
+      employee_name_snapshot: emp.name,
+      employee_ic_number_snapshot: emp.icNumber,
+      employee_position_snapshot: emp.position,
+      employee_epf_number_snapshot: emp.epfNumber,
+      employee_socso_number_snapshot: emp.socsoNumber,
       earnings: result.earnings as any,
       deductions: result.deductions as any,
       employer_contributions: result.employerContributions as any,

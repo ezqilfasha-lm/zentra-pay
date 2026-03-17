@@ -9,6 +9,7 @@ import { Users, DollarSign, Building2, TrendingUp, Clock, Loader2, CalendarDays,
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { format } from "date-fns";
+import type { Payslip } from "@/domain/types";
 
 const Dashboard = () => {
   const { employees, payrollRuns, payslips, fetchAll, initialized, loading } = usePayrollStore();
@@ -120,6 +121,20 @@ const Dashboard = () => {
   const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
   const monthNames = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+  const getEmployeeDisplayName = (ps: Payslip) => {
+    const liveName = ps.employee?.name;
+    const snapshotName = ps.employeeNameSnapshot;
+    // Preserve original name when available; do not replace with labels.
+    return liveName || snapshotName || "";
+  };
+
+  const getEmployeePosition = (ps: Payslip) => {
+    if ((ps.employee && ps.employee.deleted) || (!ps.employee && (ps.employeeNameSnapshot || ps.employeePositionSnapshot))) {
+      return "Former employee";
+    }
+    return ps.employee?.position || ps.employeePositionSnapshot || "";
+  };
+
   if (loading && !initialized) {
     return (
       <AppLayout title="Dashboard">
@@ -185,8 +200,8 @@ const Dashboard = () => {
                   <tbody>
                     {latestPayslips.map((ps) => (
                       <tr key={ps.id} className="border-b border-border/50 last:border-0 hover:bg-muted/30 transition-colors">
-                        <td className="py-3 px-4 font-medium text-foreground">{ps.employee?.name}</td>
-                        <td className="py-3 px-4 text-muted-foreground">{ps.employee?.position}</td>
+                        <td className="py-3 px-4 font-medium text-foreground">{getEmployeeDisplayName(ps)}</td>
+                        <td className="py-3 px-4 text-muted-foreground">{getEmployeePosition(ps)}</td>
                         <td className="py-3 px-4 text-right font-mono text-foreground">{fmt(ps.grossPay)}</td>
                         <td className="py-3 px-4 text-right font-mono text-destructive">{fmt(ps.totalDeductions)}</td>
                         <td className="py-3 px-4 text-right font-mono font-semibold text-foreground">{fmt(ps.netPay)}</td>

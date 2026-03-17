@@ -87,6 +87,23 @@ const Payslips = () => {
   const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
 
+  const getEmployeeDisplayName = (ps: Payslip) => {
+    const liveName = ps.employee?.name;
+    const snapshotName = ps.employeeNameSnapshot;
+    // Keep original name if we have it; otherwise leave blank instead of
+    // substituting a label like "Former employee".
+    return liveName || snapshotName || "";
+  };
+
+  const getEmployeePosition = (ps: Payslip) => {
+    // If employee is soft-deleted, or the record is gone but we have a snapshot,
+    // show "Former employee" while keeping all other data unchanged.
+    if ((ps.employee && ps.employee.deleted) || (!ps.employee && (ps.employeeNameSnapshot || ps.employeePositionSnapshot))) {
+      return "Former employee";
+    }
+    return ps.employee?.position || ps.employeePositionSnapshot || "";
+  };
+
   const shareUrl = (selectedPayslip && pdfUploaded && uploadedPdfUrl) ? uploadedPdfUrl : undefined;
 
   const generatePdfBlob = useCallback(async (): Promise<Blob | null> => {
@@ -337,8 +354,8 @@ const Payslips = () => {
             <tbody>
               {runPayslips.map((ps) => (
                 <tr key={ps.id} className="border-b border-border/50 last:border-0 hover:bg-muted/30 transition-colors">
-                  <td className="py-3 px-4 font-medium text-foreground">{ps.employee?.name}</td>
-                  <td className="py-3 px-4 text-muted-foreground">{ps.employee?.position}</td>
+                  <td className="py-3 px-4 font-medium text-foreground">{getEmployeeDisplayName(ps)}</td>
+                  <td className="py-3 px-4 text-muted-foreground">{getEmployeePosition(ps)}</td>
                   <td className="py-3 px-4 text-right font-mono">{fmt(ps.grossPay)}</td>
                   <td className="py-3 px-4 text-right font-mono text-destructive">{fmt(ps.totalDeductions)}</td>
                   <td className="py-3 px-4 text-right font-mono font-semibold">{fmt(ps.netPay)}</td>

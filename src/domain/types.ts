@@ -47,6 +47,8 @@ export interface Employee {
   allowances: number;
   dateJoined: string;
   status: EmployeeStatus;
+  /** Soft-delete flag; deleted employees are hidden from UI and treated as former staff in payroll history. */
+  deleted?: boolean;
   customPayItems?: CustomPayItem[];
   createdAt: string;
 }
@@ -106,6 +108,12 @@ export interface Payslip {
   payrollRunId: string;
   employeeId: string;
   employee?: Employee;
+  /** Snapshot of key employee fields at time of payroll generation, to preserve history even if employee is later deleted. */
+  employeeNameSnapshot?: string;
+  employeeIcNumberSnapshot?: string;
+  employeePositionSnapshot?: string;
+  employeeEpfNumberSnapshot?: string;
+  employeeSocsoNumberSnapshot?: string;
   earnings: PayslipEarnings;
   deductions: PayslipDeductions;
   employerContributions: PayslipEmployerContributions;

@@ -1,18 +1,16 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { corsHeaders } from "../_shared/cors.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-};
+const MAX_TURNS = 20;
+const MAX_TOTAL_CHARS = 24000;
 
 const BASE_SYSTEM_PROMPT = `You are a knowledgeable Malaysian payroll assistant called "ZentraPay AI". You help users understand payroll concepts, statutory contributions, deductions, and Malaysian employment regulations.
 
 Key knowledge areas:
 - **EPF (KWSP)**: Employee contribution 11% of wages. Employer contribution 13% for wages ≤ RM5,000, 12% for wages > RM5,000.
-- **SOCSO (PERKESO)**: Provides employment injury and invalidity coverage. Contributions are based on wage bands (ceiling RM5,000/month for Employment Injury, RM5,000 for Invalidity).
-- **EIS (SIP)**: Employment Insurance System at 0.2% each for employee and employer (wage ceiling RM5,000).
+- **SOCSO (PERKESO)**: Provides employment injury and invalidity coverage. Contributions are based on wage bands (ceiling RM6,000/month since 1 Oct 2024).
+- **EIS (SIP)**: Employment Insurance System at 0.2% each for employee and employer (wage ceiling RM6,000).
 - **PCB (MTD)**: Monthly Tax Deduction — progressive income tax deducted at source. Brackets range from 0% to 30% based on chargeable income.
 - **EA Form**: Annual remuneration statement employers must provide by end of February.
 - **HRDF**: Human Resources Development Fund levy for qualifying employers.
@@ -26,70 +24,112 @@ Guidelines:
 - If the user asks about a specific employee, look them up by name in the data.`;
 
 serve(async (req) => {
+  const cors = corsHeaders(req);
   if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
+    return new Response(null, { headers: cors });
   }
 
   try {
-    const { messages } = await req.json();
+    // Require an authenticated user. verify_jwt is disabled at the gateway so the
+    // browser CORS preflight (OPTIONS, sent without auth) can succeed; we enforce
+    // authentication here in code instead. Without this, the endpoint is an open
+    // proxy that anyone can call to consume LOVABLE_API_KEY credits.
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...cors, "Content-Type": "application/json" },
+      });
+    }
+
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY")!,
+      { global: { headers: { Authorization: authHeader } } },
+    );
+
+    const token = authHeader.replace("Bearer ", "");
+    const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(token);
+    // Reject anything without a real user subject. (The anon publishable key is a
+    // valid project JWT but carries no `sub`, so it is correctly rejected here.)
+    if (claimsError || !claimsData?.claims?.sub) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...cors, "Content-Type": "application/json" },
+      });
+    }
+    const userId = claimsData.claims.sub;
+
+    // Validate and sanitize the chat transcript before it reaches the paid LLM.
+    // Only user/assistant turns with string content are kept; any client-supplied
+    // `system`/`tool` role is dropped so callers cannot override the system prompt.
+    const body = await req.json().catch(() => ({}));
+    const rawMessages = Array.isArray(body?.messages) ? body.messages : null;
+    if (!rawMessages) {
+      return new Response(JSON.stringify({ error: "`messages` must be an array" }), {
+        status: 400,
+        headers: { ...cors, "Content-Type": "application/json" },
+      });
+    }
+
+    const messages = rawMessages
+      .filter(
+        (m: unknown): m is { role: string; content: string } =>
+          !!m && typeof m === "object"
+          && (( m as { role?: unknown }).role === "user" || (m as { role?: unknown }).role === "assistant")
+          && typeof (m as { content?: unknown }).content === "string",
+      )
+      .slice(-MAX_TURNS)
+      .map((m) => ({ role: m.role, content: m.content }));
+
+    const totalChars = messages.reduce((n, m) => n + m.content.length, 0);
+    if (messages.length === 0) {
+      return new Response(JSON.stringify({ error: "No valid messages provided" }), {
+        status: 400,
+        headers: { ...cors, "Content-Type": "application/json" },
+      });
+    }
+    if (totalChars > MAX_TOTAL_CHARS) {
+      return new Response(JSON.stringify({ error: "Conversation too long" }), {
+        status: 413,
+        headers: { ...cors, "Content-Type": "application/json" },
+      });
+    }
+
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
-    // Authenticate user and fetch their data
-    let contextBlock = "";
-    const authHeader = req.headers.get("Authorization");
-    if (authHeader?.startsWith("Bearer ")) {
-      const supabase = createClient(
-        Deno.env.get("SUPABASE_URL")!,
-        Deno.env.get("SUPABASE_ANON_KEY")!,
-        { global: { headers: { Authorization: authHeader } } }
-      );
+    // Fetch the authenticated user's data (RLS scopes rows to their company)
+    const [empRes, runRes, psRes, profileRes] = await Promise.all([
+      supabase.from("employees").select("name, position, basic_salary, allowances, status, date_joined, custom_pay_items").order("name"),
+      supabase.from("payroll_runs").select("month, year, status, created_at").order("created_at", { ascending: false }).limit(5),
+      supabase.from("payslips").select("employee_id, gross_pay, net_pay, total_deductions, earnings, deductions, employer_contributions, payroll_run_id").order("created_at", { ascending: false }).limit(20),
+      supabase.from("profiles").select("company_name, company_registration").eq("id", userId).single(),
+    ]);
 
-      const token = authHeader.replace("Bearer ", "");
-      const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(token);
+    const employees = empRes.data || [];
+    const runs = runRes.data || [];
+    const payslips = psRes.data || [];
+    const profile = profileRes.data;
 
-      if (!claimsError && claimsData?.claims?.sub) {
-        const userId = claimsData.claims.sub;
+    const empSummaries = employees.map((e: any) => {
+      const customItems = e.custom_pay_items?.length
+        ? `Custom items: ${(e.custom_pay_items as any[]).map((ci: any) => `${ci.name}: RM${ci.amount} (${ci.type})`).join(", ")}`
+        : "";
+      return `- ${e.name} | ${e.position} | Basic: RM${e.basic_salary} | Allowances: RM${e.allowances} | Status: ${e.status} | Joined: ${e.date_joined || "N/A"}${customItems ? " | " + customItems : ""}`;
+    });
 
-        // Fetch user data in parallel
-        const [empRes, runRes, psRes, profileRes] = await Promise.all([
-          supabase.from("employees").select("name, position, basic_salary, allowances, status, date_joined, custom_pay_items").order("name"),
-          supabase.from("payroll_runs").select("month, year, status, created_at").order("created_at", { ascending: false }).limit(5),
-          supabase.from("payslips").select("employee_id, gross_pay, net_pay, total_deductions, earnings, deductions, employer_contributions, payroll_run_id").order("created_at", { ascending: false }).limit(20),
-          supabase.from("profiles").select("company_name, company_registration").eq("id", userId).single(),
-        ]);
+    const runSummaries = runs.map((r: any) =>
+      `- ${r.month}/${r.year} — ${r.status}`
+    );
 
-        const employees = empRes.data || [];
-        const runs = runRes.data || [];
-        const payslips = psRes.data || [];
-        const profile = profileRes.data;
+    const payslipSummaries = payslips.slice(0, 10).map((p: any) => {
+      const deductions = p.deductions || {};
+      const employer = p.employer_contributions || {};
+      return `- Gross: RM${p.gross_pay} | Deductions: RM${p.total_deductions} | Net: RM${p.net_pay} | EPF(emp): RM${deductions.epf || 0} | SOCSO(emp): RM${deductions.socso || 0} | EIS(emp): RM${deductions.eis || 0} | PCB: RM${deductions.pcb || 0} | EPF(er): RM${employer.epf || 0} | SOCSO(er): RM${employer.socso || 0} | EIS(er): RM${employer.eis || 0}`;
+    });
 
-        // Build employee summary with their latest payslip data
-        const empMap = new Map(employees.map((e: any, i: number) => [i, e]));
-        
-        const empSummaries = employees.map((e: any) => {
-          const empPayslips = payslips.filter((p: any) => {
-            // Match by checking if employee name appears (since we don't have employee_id in employee select)
-            return true; // We'll include all payslips in a separate section
-          });
-          const customItems = e.custom_pay_items?.length
-            ? `Custom items: ${(e.custom_pay_items as any[]).map((ci: any) => `${ci.name}: RM${ci.amount} (${ci.type})`).join(", ")}`
-            : "";
-          return `- ${e.name} | ${e.position} | Basic: RM${e.basic_salary} | Allowances: RM${e.allowances} | Status: ${e.status} | Joined: ${e.date_joined || "N/A"}${customItems ? " | " + customItems : ""}`;
-        });
-
-        const runSummaries = runs.map((r: any) => 
-          `- ${r.month}/${r.year} — ${r.status}`
-        );
-
-        const payslipSummaries = payslips.slice(0, 10).map((p: any) => {
-          const earnings = p.earnings || {};
-          const deductions = p.deductions || {};
-          const employer = p.employer_contributions || {};
-          return `- Gross: RM${p.gross_pay} | Deductions: RM${p.total_deductions} | Net: RM${p.net_pay} | EPF(emp): RM${deductions.epf || 0} | SOCSO(emp): RM${deductions.socso || 0} | EIS(emp): RM${deductions.eis || 0} | PCB: RM${deductions.pcb || 0} | EPF(er): RM${employer.epf || 0} | SOCSO(er): RM${employer.socso || 0} | EIS(er): RM${employer.eis || 0}`;
-        });
-
-        contextBlock = `
+    const contextBlock = `
 
 --- USER'S COMPANY DATA ---
 Company: ${profile?.company_name || "Not set"} (Reg: ${profile?.company_registration || "Not set"})
@@ -103,8 +143,6 @@ ${runSummaries.join("\n") || "No payroll runs yet."}
 Recent Payslips (latest 10):
 ${payslipSummaries.join("\n") || "No payslips yet."}
 --- END DATA ---`;
-      }
-    }
 
     const systemPrompt = BASE_SYSTEM_PROMPT + contextBlock;
 
@@ -128,31 +166,31 @@ ${payslipSummaries.join("\n") || "No payslips yet."}
       if (response.status === 429) {
         return new Response(JSON.stringify({ error: "Rate limit exceeded. Please try again in a moment." }), {
           status: 429,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: { ...cors, "Content-Type": "application/json" },
         });
       }
       if (response.status === 402) {
         return new Response(JSON.stringify({ error: "AI usage limit reached. Please add credits to continue." }), {
           status: 402,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: { ...cors, "Content-Type": "application/json" },
         });
       }
       const t = await response.text();
       console.error("AI gateway error:", response.status, t);
       return new Response(JSON.stringify({ error: "AI service error" }), {
         status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...cors, "Content-Type": "application/json" },
       });
     }
 
     return new Response(response.body, {
-      headers: { ...corsHeaders, "Content-Type": "text/event-stream" },
+      headers: { ...cors, "Content-Type": "text/event-stream" },
     });
   } catch (e) {
     console.error("payroll-chat error:", e);
     return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...cors, "Content-Type": "application/json" },
     });
   }
 });

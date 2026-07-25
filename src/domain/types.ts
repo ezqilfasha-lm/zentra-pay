@@ -60,6 +60,11 @@ export interface StatutoryConfig {
   eisEmployerRate: number;
   eisWageCap: number;
   pcbEnabled: boolean;
+  // Attendance-based overtime (optional, configured per company). Kept on this
+  // object because payroll runs read statutory + overtime config together.
+  attendanceOvertimeEnabled?: boolean;
+  overtimeHoursThreshold?: number;
+  overtimeRateMultiplier?: number;
 }
 
 export interface SocsoWageBand {

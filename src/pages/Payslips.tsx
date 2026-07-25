@@ -16,10 +16,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+// The payslips bucket is private (migration 20260725100004). Objects live under a
+// per-company folder and are shared via short-lived signed URLs, not public URLs.
+const SIGNED_URL_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
-function getPublicPdfUrl(payslipId: string) {
-  return `${SUPABASE_URL}/storage/v1/object/public/payslips/${payslipId}.pdf`;
+function storagePath(companyId: string, payslipId: string) {
+  return `${companyId}/${payslipId}.pdf`;
 }
 
 const Payslips = () => {
@@ -30,6 +32,7 @@ const Payslips = () => {
   const [isUploading, setIsUploading] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [pdfUploaded, setPdfUploaded] = useState(false);
+  const [shareUrl, setShareUrl] = useState<string | undefined>(undefined);
   const [emailDialogOpen, setEmailDialogOpen] = useState(false);
   const [emailAddress, setEmailAddress] = useState("");
   const [isSendingEmail, setIsSendingEmail] = useState(false);
@@ -76,7 +79,12 @@ const Payslips = () => {
   const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
 
-  const shareUrl = (selectedPayslip && pdfUploaded) ? getPublicPdfUrl(selectedPayslip.id) : undefined;
+  // Each payslip starts with a fresh share state.
+  useEffect(() => {
+    setPdfUploaded(false);
+    setShareUrl(undefined);
+    setCopiedLink(false);
+  }, [selectedPayslip?.id]);
 
   const generatePdfBlob = useCallback(async (): Promise<Blob | null> => {
     if (!payslipRef.current) return null;
@@ -89,13 +97,22 @@ const Payslips = () => {
     return pdf.output("blob");
   }, []);
 
-  const uploadPdf = useCallback(async (blob: Blob, payslipId: string) => {
-    const filePath = `${payslipId}.pdf`;
+  const uploadPdf = useCallback(async (blob: Blob): Promise<string> => {
+    if (!activeCompanyId || !selectedPayslip) throw new Error("No active company selected");
+    const path = storagePath(activeCompanyId, selectedPayslip.id);
     const { error } = await supabase.storage
       .from("payslips")
-      .upload(filePath, blob, { contentType: "application/pdf", upsert: true });
+      .upload(path, blob, { contentType: "application/pdf", upsert: true });
     if (error) throw error;
-    return getPublicPdfUrl(payslipId);
+    return path;
+  }, [activeCompanyId, selectedPayslip]);
+
+  const createSignedLink = useCallback(async (path: string): Promise<string> => {
+    const { data, error } = await supabase.storage
+      .from("payslips")
+      .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
+    if (error || !data?.signedUrl) throw error ?? new Error("Failed to create signed link");
+    return data.signedUrl;
   }, []);
 
   const downloadPDF = useCallback(async () => {
@@ -123,43 +140,49 @@ const Payslips = () => {
     setIsUploading(true);
     toast.loading("Generating shareable PDF...");
     try {
-      setPdfUploaded(true);
-      await new Promise((r) => setTimeout(r, 1500));
+      // Upload first, then mint the signed link — no pre-flagging or fixed delay.
       const blob = await generatePdfBlob();
       if (!blob) throw new Error("Failed to generate");
-      const url = await uploadPdf(blob, selectedPayslip.id);
-      await navigator.clipboard.writeText(url);
+      const path = await uploadPdf(blob);
+      const signed = await createSignedLink(path);
+      setShareUrl(signed);
+      setPdfUploaded(true);
+      await navigator.clipboard.writeText(signed);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 3000);
       toast.dismiss();
-      toast.success("PDF uploaded! Link copied to clipboard.");
+      toast.success("Secure link copied to clipboard (valid 7 days).");
     } catch (err) {
       toast.dismiss();
       toast.error("Failed to upload PDF");
       console.error(err);
-      setPdfUploaded(false);
     } finally {
       setIsUploading(false);
     }
-  }, [selectedPayslip, generatePdfBlob, uploadPdf]);
+  }, [selectedPayslip, generatePdfBlob, uploadPdf, createSignedLink]);
 
   const copyShareLink = useCallback(async () => {
-    if (!selectedPayslip) return;
-    const url = getPublicPdfUrl(selectedPayslip.id);
-    await navigator.clipboard.writeText(url);
+    if (!shareUrl) return;
+    await navigator.clipboard.writeText(shareUrl);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 3000);
     toast.success("Link copied!");
-  }, [selectedPayslip]);
+  }, [shareUrl]);
 
-  const ensurePdfUploaded = useCallback(async () => {
-    if (pdfUploaded || !selectedPayslip || !payslipRef.current) return;
-    setPdfUploaded(true);
-    await new Promise((r) => setTimeout(r, 1500));
-    const blob = await generatePdfBlob();
-    if (!blob) throw new Error("Failed to generate PDF");
-    await uploadPdf(blob, selectedPayslip.id);
-  }, [pdfUploaded, selectedPayslip, generatePdfBlob, uploadPdf]);
+  // Ensure the PDF is uploaded (once) and return a fresh signed URL for it.
+  const ensureSignedUrl = useCallback(async (): Promise<string> => {
+    if (!selectedPayslip || !payslipRef.current || !activeCompanyId) {
+      throw new Error("Payslip not ready");
+    }
+    const path = storagePath(activeCompanyId, selectedPayslip.id);
+    if (!pdfUploaded) {
+      const blob = await generatePdfBlob();
+      if (!blob) throw new Error("Failed to generate PDF");
+      await uploadPdf(blob);
+      setPdfUploaded(true);
+    }
+    return createSignedLink(path);
+  }, [pdfUploaded, selectedPayslip, activeCompanyId, generatePdfBlob, uploadPdf, createSignedLink]);
 
   const openEmailDialog = useCallback(() => {
     setEmailAddress(selectedPayslip?.employee?.email || "");
@@ -171,8 +194,7 @@ const Payslips = () => {
     setIsSendingEmail(true);
     toast.loading("Sending payslip email...");
     try {
-      await ensurePdfUploaded();
-      const pdfUrl = getPublicPdfUrl(selectedPayslip.id);
+      const pdfUrl = await ensureSignedUrl();
       const { data, error } = await supabase.functions.invoke("send-payslip-email", {
         body: {
           employeeName: selectedPayslip.employee?.name,
@@ -196,7 +218,7 @@ const Payslips = () => {
     } finally {
       setIsSendingEmail(false);
     }
-  }, [selectedPayslip, emailAddress, companyName, run, ensurePdfUploaded]);
+  }, [selectedPayslip, emailAddress, companyName, run, ensureSignedUrl]);
 
   if (loading && !initialized) {
     return (
@@ -213,7 +235,7 @@ const Payslips = () => {
       <AppLayout title="Payslip">
         <div className="space-y-4 animate-fade-in">
           <div className="flex items-center justify-between flex-wrap gap-2">
-            <Button variant="ghost" onClick={() => { setSelectedPayslip(null); setCopiedLink(false); setPdfUploaded(false); }}>
+            <Button variant="ghost" onClick={() => { setSelectedPayslip(null); setCopiedLink(false); setPdfUploaded(false); setShareUrl(undefined); }}>
               <ArrowLeft className="h-4 w-4 mr-2" />Back to list
             </Button>
             <div className="flex gap-2">
@@ -237,7 +259,7 @@ const Payslips = () => {
           </div>
           {pdfUploaded && (
             <div className="bg-muted/50 border rounded-lg px-4 py-2 text-sm text-muted-foreground text-center">
-              ✅ QR code now links to the downloadable PDF. Employees can scan to view/download.
+              ✅ Secure share link created (valid 7 days). Use "Copy Link" or "Email Payslip" to send it.
             </div>
           )}
           <div className="flex justify-center">

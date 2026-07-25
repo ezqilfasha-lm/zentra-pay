@@ -349,6 +349,10 @@ const Employees = () => {
                       <td className="py-3 px-4 font-mono text-xs text-muted-foreground">{emp.icNumber}</td>
                       <td className="py-3 px-4 text-muted-foreground">{emp.position}</td>
                       <td className="py-3 px-4">
+                        {/* NOTE: custom_role_id is a display-only tag on the employee
+                            record. Employees are not auth users, so this does NOT grant
+                            or restrict any access — app authorization is driven entirely
+                            by user_roles + module_permissions. Kept for labelling only. */}
                         <Select
                           value={employeeRoleMap[emp.id] || "none"}
                           onValueChange={async (val) => {

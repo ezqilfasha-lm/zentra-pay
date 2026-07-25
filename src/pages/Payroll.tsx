@@ -22,7 +22,7 @@ const Payroll = () => {
   const [saving, setSaving] = useState(false);
   const navigate = useNavigate();
 
-  const overtimeEnabled = (statutoryConfig as any).attendanceOvertimeEnabled || false;
+  const overtimeEnabled = statutoryConfig.attendanceOvertimeEnabled || false;
 
   useEffect(() => {
     fetchAll(activeCompanyId);

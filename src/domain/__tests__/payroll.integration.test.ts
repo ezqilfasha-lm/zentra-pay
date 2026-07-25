@@ -42,7 +42,7 @@ describe("payroll integration — end-to-end payroll scenarios", () => {
     expect(results[1].deductions.customDeductions).toHaveLength(1);
 
     // Employee C (>5000 basic) should use lower employer EPF rate
-    expect(results[2].employerContributions.epfEmployer).toBe(960); // 8000 * 0.12
+    expect(results[2].employerContributions.epfEmployer).toBe(1080); // 9000 wages (8000 + 1000) * 0.12
   });
 
   it("payroll with custom statutory config", () => {

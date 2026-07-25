@@ -61,7 +61,7 @@ describe("seedData", () => {
     it("has valid EIS rates", () => {
       expect(defaultStatutoryConfig.eisEmployeeRate).toBe(0.002);
       expect(defaultStatutoryConfig.eisEmployerRate).toBe(0.002);
-      expect(defaultStatutoryConfig.eisWageCap).toBe(5000);
+      expect(defaultStatutoryConfig.eisWageCap).toBe(6000); // Raised to RM6,000 effective 1 Oct 2024
     });
 
     it("has PCB enabled", () => {

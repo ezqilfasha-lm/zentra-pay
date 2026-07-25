@@ -46,7 +46,7 @@ export function PayslipDocument({ payslip, month, year, shareUrl, companyName = 
       `EPF (11%): RM ${payslip.deductions.epfEmployee.toFixed(2)}`,
       `SOCSO: RM ${payslip.deductions.socsoEmployee.toFixed(2)}`,
       `EIS (0.2%): RM ${payslip.deductions.eisEmployee.toFixed(2)}`,
-      payslip.deductions.pcb > 0 ? `PCB/Tax: RM ${payslip.deductions.pcb.toFixed(2)}` : '',
+      payslip.deductions.pcb > 0 ? `PCB/Tax (estimate): RM ${payslip.deductions.pcb.toFixed(2)}` : '',
       `Total Deductions: RM ${payslip.totalDeductions.toFixed(2)}`,
       ``,
       `NET PAY: RM ${payslip.netPay.toFixed(2)}`,
@@ -138,7 +138,7 @@ export function PayslipDocument({ payslip, month, year, shareUrl, companyName = 
                 ["EPF (11%)", payslip.deductions.epfEmployee],
                 ["SOCSO", payslip.deductions.socsoEmployee],
                 ["EIS (0.2%)", payslip.deductions.eisEmployee],
-                ["PCB / Tax", payslip.deductions.pcb],
+                ["PCB / Tax (estimate)", payslip.deductions.pcb],
                 ...(payslip.deductions.customDeductions || []).map((cd) => [cd.name, cd.amount]),
               ].filter(([, v]) => (v as number) > 0).map(([label, val]) => (
                 <tr key={label as string} style={{ borderBottom: "1px solid #eee" }}>

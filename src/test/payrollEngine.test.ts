@@ -8,13 +8,13 @@ describe("payrollEngine", () => {
     const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
 
     expect(result.grossPay).toBe(10000);
-    // EPF employee: 8500 (basic) * 0.11 = 935
-    expect(result.deductions.epfEmployee).toBe(935);
-    // EPF employer: >5000 so 12% of 8500 = 1020
-    expect(result.employerContributions.epfEmployer).toBe(1020);
-    // EIS: min(10000, 5000) * 0.002 = 10
-    expect(result.deductions.eisEmployee).toBe(10);
-    expect(result.employerContributions.eisEmployer).toBe(10);
+    // EPF employee: 10000 wages (8500 + 1500) * 0.11 = 1100
+    expect(result.deductions.epfEmployee).toBe(1100);
+    // EPF employer: wages > 5000 so 12% of 10000 = 1200
+    expect(result.employerContributions.epfEmployer).toBe(1200);
+    // EIS: min(10000, 6000) * 0.002 = 12
+    expect(result.deductions.eisEmployee).toBe(12);
+    expect(result.employerContributions.eisEmployer).toBe(12);
     // Net should be gross - total deductions
     expect(result.netPay).toBe(result.grossPay - result.totalDeductions);
     expect(result.netPay).toBeGreaterThan(0);
@@ -25,11 +25,11 @@ describe("payrollEngine", () => {
     const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
 
     expect(result.grossPay).toBe(2500);
-    // EPF employee: 2200 (basic) * 0.11 = 242
-    expect(result.deductions.epfEmployee).toBe(242);
-    // EPF employer: <=5000 so 13% of 2200 = 286
-    expect(result.employerContributions.epfEmployer).toBe(286);
-    // EIS: min(2500, 5000) * 0.002 = 5
+    // EPF employee: 2500 wages (2200 + 300) * 0.11 = 275
+    expect(result.deductions.epfEmployee).toBe(275);
+    // EPF employer: wages <= 5000 so 13% of 2500 = 325
+    expect(result.employerContributions.epfEmployer).toBe(325);
+    // EIS: min(2500, 6000) * 0.002 = 5
     expect(result.deductions.eisEmployee).toBe(5);
     expect(result.netPay).toBe(result.grossPay - result.totalDeductions);
   });

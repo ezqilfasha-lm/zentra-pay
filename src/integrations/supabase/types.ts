@@ -146,6 +146,7 @@ export type Database = {
           id: string
           name: string
           registration_number: string
+          settings: Json
         }
         Insert: {
           address?: string
@@ -153,6 +154,7 @@ export type Database = {
           id?: string
           name: string
           registration_number?: string
+          settings?: Json
         }
         Update: {
           address?: string
@@ -160,6 +162,7 @@ export type Database = {
           id?: string
           name?: string
           registration_number?: string
+          settings?: Json
         }
         Relationships: []
       }
@@ -533,6 +536,10 @@ export type Database = {
     }
     Functions: {
       get_user_company_id: { Args: { _user_id: string }; Returns: string }
+      list_login_companies: {
+        Args: Record<PropertyKey, never>
+        Returns: { id: string; name: string }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

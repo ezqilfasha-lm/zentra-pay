@@ -24,8 +24,10 @@ export default function Login() {
   const { toast } = useToast();
 
   useEffect(() => {
-    supabase.from("companies").select("id, name").order("name").then(({ data }) => {
-      setCompanies(data || []);
+    // Pre-auth: read only (id, name) via a SECURITY DEFINER RPC. The companies
+    // table is no longer world-readable (migration 20260725100003).
+    supabase.rpc("list_login_companies").then(({ data }) => {
+      setCompanies((data as Company[]) || []);
       setLoadingCompanies(false);
     });
   }, []);

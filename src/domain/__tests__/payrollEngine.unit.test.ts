@@ -68,8 +68,8 @@ describe("payrollEngine — calculatePayroll", () => {
     it("calculates EPF employee contribution at 11%", () => {
       const emp = createEmployee({ basicSalary: 3000, allowances: 500 });
       const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
-      // EPF is on basic salary: 3000 * 0.11 = 330
-      expect(result.deductions.epfEmployee).toBe(330);
+      // EPF is on EPF wages (basic + allowances): 3500 * 0.11 = 385
+      expect(result.deductions.epfEmployee).toBe(385);
     });
 
     it("uses 13% employer rate for salary <= 5000", () => {
@@ -90,27 +90,28 @@ describe("payrollEngine — calculatePayroll", () => {
       expect(result.employerContributions.epfEmployer).toBe(650); // 5000 * 0.13
     });
 
-    it("boundary: 5001 uses 12% rate", () => {
+    it("boundary: 5001 uses 12% rate, rounded up to the next ringgit", () => {
       const emp = createEmployee({ basicSalary: 5001, allowances: 0 });
       const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
-      expectClose(result.employerContributions.epfEmployer, 600.12); // 5001 * 0.12
+      // 5001 * 0.12 = 600.12, rounded UP to next ringgit per the EPF Third Schedule
+      expect(result.employerContributions.epfEmployer).toBe(601);
     });
   });
 
   // ─── EIS Calculation ───────────────────────────────────────────────
   describe("EIS calculation", () => {
-    it("calculates EIS at 0.2% of gross capped at 5000", () => {
+    it("calculates EIS at 0.2% of statutory gross", () => {
       const emp = createEmployee({ basicSalary: 3000, allowances: 500 });
       const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
       expect(result.deductions.eisEmployee).toBe(7); // 3500 * 0.002
       expect(result.employerContributions.eisEmployer).toBe(7);
     });
 
-    it("caps EIS wage at 5000", () => {
+    it("caps EIS wage at 6000", () => {
       const emp = createHighSalaryEmployee({ basicSalary: 10000, allowances: 0 });
       const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
-      expect(result.deductions.eisEmployee).toBe(10); // 5000 * 0.002
-      expect(result.employerContributions.eisEmployer).toBe(10);
+      expect(result.deductions.eisEmployee).toBe(12); // 6000 * 0.002
+      expect(result.employerContributions.eisEmployer).toBe(12);
     });
   });
 
@@ -136,12 +137,13 @@ describe("payrollEngine — calculatePayroll", () => {
       expect(result.deductions.pcb).toBe(0);
     });
 
-    it("applies progressive tax brackets correctly", () => {
-      // Monthly 2000 => annual 24000 => first 5000 at 0%, next 15000 at 1%, next 4000 at 3%
+    it("applies progressive tax on chargeable income after reliefs", () => {
+      // Monthly 2000 => annual gross 24000. EPF employee = ceil(220) = 220 => annual 2640
+      // (under the RM4,000 cap). Chargeable = 24000 - 9000 (personal) - 2640 = 12360.
+      // Tax: first 5000 @0% = 0; next 7360 @1% = 73.60. Monthly = 73.60 / 12 ≈ 6.13.
       const emp = createEmployee({ basicSalary: 2000, allowances: 0 });
       const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
-      const expectedAnnualTax = 0 + 15000 * 0.01 + 4000 * 0.03; // 150 + 120 = 270
-      expectClose(result.deductions.pcb, 270 / 12, 0.01); // 22.5
+      expectClose(result.deductions.pcb, 73.6 / 12, 0.01);
     });
   });
 
@@ -150,17 +152,17 @@ describe("payrollEngine — calculatePayroll", () => {
     it("finds correct SOCSO wage band", () => {
       const emp = createEmployee({ basicSalary: 2000, allowances: 0 });
       const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
-      // Wage 2000, band 1900.01-2000: employee 6.60, employer 22.90
-      expect(result.deductions.socsoEmployee).toBe(6.6);
-      expect(result.employerContributions.socsoEmployer).toBe(22.9);
+      // Wage 2000, band 1900.01-2000 (PERKESO Cat 1): employee 9.75, employer 34.15
+      expect(result.deductions.socsoEmployee).toBe(9.75);
+      expect(result.employerContributions.socsoEmployer).toBe(34.15);
     });
 
     it("uses last band for wages above max in table", () => {
       const emp = createHighSalaryEmployee({ basicSalary: 50000, allowances: 0 });
       const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
-      // Should use last band (4000.01-5000)
-      expect(result.deductions.socsoEmployee).toBe(14.75);
-      expect(result.employerContributions.socsoEmployer).toBe(49.4);
+      // Wages above the RM6,000 ceiling are capped at the top band (5900.01-6000)
+      expect(result.deductions.socsoEmployee).toBe(29.75);
+      expect(result.employerContributions.socsoEmployer).toBe(104.15);
     });
   });
 
@@ -271,7 +273,7 @@ describe("payrollEngine — calculatePayroll", () => {
       const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
       expect(result.grossPay).toBe(100000);
       expect(result.netPay).toBeGreaterThan(0);
-      expect(result.deductions.eisEmployee).toBe(10); // Capped at 5000 * 0.002
+      expect(result.deductions.eisEmployee).toBe(12); // Capped at 6000 * 0.002
     });
   });
 
@@ -290,7 +292,7 @@ describe("payrollEngine — calculatePayroll", () => {
     it("Dr. Siti: RM 8500 + RM 1500 = RM 10000 gross", () => {
       const result = calculatePayroll({ employee: demoEmployees[0] }, defaultStatutoryConfig, socsoTable);
       expect(result.grossPay).toBe(10000);
-      expect(result.deductions.epfEmployee).toBe(935); // 8500 * 0.11
+      expect(result.deductions.epfEmployee).toBe(1100); // 10000 wages (8500 + 1500) * 0.11 — EPF on basic + allowances
     });
   });
 });

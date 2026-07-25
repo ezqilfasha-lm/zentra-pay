@@ -74,10 +74,15 @@ export function calculatePayroll(
   // Total gross includes all custom earnings
   const grossPay = baseGross + statutoryCustomEarnings + nonStatutoryCustomEarnings;
 
-  // EPF Calculation (on statutory gross)
-  const epfEmployee = Math.round(earnings.basicSalary * config.epfEmployeeRate * 100) / 100;
-  const epfEmployerRate = earnings.basicSalary <= 5000 ? config.epfEmployerRate : config.epfEmployerRateAbove5k;
-  const epfEmployer = Math.round(earnings.basicSalary * epfEmployerRate * 100) / 100;
+  // EPF Calculation — on EPF wages (basic + allowances + OT + bonus + commissions +
+  // statutory-affecting custom earnings), per KWSP's definition of "wages".
+  // Per the EPF Third Schedule, contributions for wages <= RM20,000 carry no sen and
+  // are rounded UP to the next whole ringgit; above RM20,000 the exact percentage
+  // applies. (The Third Schedule's RM20 wage-banding is not separately modelled, which
+  // is immaterial for whole-ringgit wages — see issue #11.)
+  const epfEmployerRate = statutoryGross <= 5000 ? config.epfEmployerRate : config.epfEmployerRateAbove5k;
+  const epfEmployee = roundEpf(statutoryGross * config.epfEmployeeRate, statutoryGross);
+  const epfEmployer = roundEpf(statutoryGross * epfEmployerRate, statutoryGross);
 
   // SOCSO Calculation (wage band lookup on statutory gross)
   const socsoResult = calculateSocso(statutoryGross, socsoTable);
@@ -87,8 +92,8 @@ export function calculatePayroll(
   const eisEmployee = Math.round(eisWage * config.eisEmployeeRate * 100) / 100;
   const eisEmployer = Math.round(eisWage * config.eisEmployerRate * 100) / 100;
 
-  // PCB (simplified progressive on statutory gross)
-  const pcb = config.pcbEnabled ? calculatePCB(statutoryGross) : 0;
+  // PCB (progressive on annual chargeable income after standard reliefs)
+  const pcb = config.pcbEnabled ? calculatePCB(statutoryGross, epfEmployee) : 0;
 
   // Resolve custom deduction amounts
   const statutoryCustomDeductions = customItems
@@ -135,10 +140,23 @@ function resolveAmount(item: CustomPayItem, basicSalary: number): number {
   return item.amount;
 }
 
+// EPF rounding: for wages <= RM20,000 the contribution is rounded UP to the next
+// whole ringgit (EPF Third Schedule — no sen); above RM20,000 the exact amount (2dp).
+function roundEpf(amount: number, epfWage: number): number {
+  if (epfWage <= 20000) {
+    return Math.ceil(amount - 1e-9);
+  }
+  return Math.round(amount * 100) / 100;
+}
+
 function calculateSocso(
   wage: number,
   table: SocsoWageBand[],
 ): { employeeContribution: number; employerContribution: number } {
+  // No wages → no contribution (the official schedule's lowest band starts at RM0.01).
+  if (wage <= 0) {
+    return { employeeContribution: 0, employerContribution: 0 };
+  }
   const band = table.find((b) => wage >= b.minWage && wage <= b.maxWage);
   if (!band) {
     const lastBand = table[table.length - 1];
@@ -153,9 +171,20 @@ function calculateSocso(
   };
 }
 
-// Simplified Malaysian progressive tax (monthly)
-function calculatePCB(monthlyGross: number): number {
-  const annual = monthlyGross * 12;
+// ⚠️ ESTIMATE — improved, but still not the official cumulative LHDN MTD. It annualises
+// the month's statutory gross, subtracts the standard individual reliefs (personal
+// RM9,000 + EPF employee contribution capped at RM4,000), applies the current resident
+// individual tax brackets, then divides by 12. It does NOT model marital category /
+// spouse / child reliefs, other reliefs, the RM400 rebate, or the cumulative
+// year-to-date MTD method — so it still differs from statutory PCB and is surfaced to
+// users labelled "(estimate)". Verify against the LHDN MTD schedule (issue #11).
+function calculatePCB(monthlyGross: number, monthlyEpfEmployee: number): number {
+  const PERSONAL_RELIEF = 9000;
+  const EPF_RELIEF_CAP = 4000;
+
+  const annualGross = monthlyGross * 12;
+  const epfRelief = Math.min(monthlyEpfEmployee * 12, EPF_RELIEF_CAP);
+  const chargeable = Math.max(0, annualGross - PERSONAL_RELIEF - epfRelief);
   let tax = 0;
 
   const brackets = [
@@ -171,7 +200,7 @@ function calculatePCB(monthlyGross: number): number {
     { limit: Infinity, rate: 0.3 },
   ];
 
-  let remaining = annual;
+  let remaining = chargeable;
   let prevLimit = 0;
 
   for (const bracket of brackets) {

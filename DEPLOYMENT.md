@@ -73,7 +73,7 @@ automatically. You must set the two external ones:
 ```powershell
 npx supabase secrets set RESEND_API_KEY=<resend_key>             # payslip emails
 npx supabase secrets set RESEND_FROM_EMAIL=payroll@client.com    # verified sender (see Part C #1)
-npx supabase secrets set LOVABLE_API_KEY=<lovable_ai_key>        # AI chat
+npx supabase secrets set ANTHROPIC_API_KEY=<anthropic_api_key>   # AI chat (Claude)
 npx supabase secrets set ALLOWED_ORIGINS=https://payroll.client.com   # CORS allowlist (comma-separated); unset = "*"
 ```
 
@@ -167,11 +167,12 @@ these before go-live:
 
 2. **`payroll-chat` auth.** ✅ Code fixed: the function now returns `401` unless
    the caller presents a valid user JWT (a real `sub`), so it's no longer an open
-   proxy for `LOVABLE_API_KEY` credits. `verify_jwt` stays `false` on purpose so
-   the browser CORS preflight still works; auth is enforced in code (same pattern
-   as backup/restore). **Deploy required to take effect** (`supabase functions
-   deploy payroll-chat`). Note the feature still depends on **Lovable's AI
-   gateway** — repoint it at your own LLM if you decouple from Lovable.
+   proxy for AI credits. `verify_jwt` stays `false` on purpose so the browser CORS
+   preflight still works; auth is enforced in code (same pattern as backup/restore).
+   **Deploy required to take effect** (`supabase functions deploy payroll-chat`).
+   ✅ Decoupled from Lovable: the AI chat now calls **Anthropic's Claude API**
+   directly (model `claude-haiku-4-5`) via the `ANTHROPIC_API_KEY` secret — no
+   dependency on Lovable's gateway. Get a key from console.anthropic.com.
 
 3. **Secrets out of git.** Remove `.env` from the repo, add it to `.gitignore`,
    rotate the keys, and use `.env.example` as the template. (The anon key is
@@ -265,7 +266,7 @@ PCB is a labelled estimate (reliefs applied, but not the cumulative LHDN MTD).
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Vercel env | prod anon key |
 | `RESEND_API_KEY` | Supabase function secret | from Resend (verified domain) |
 | `RESEND_FROM_EMAIL` | Supabase function secret | sender on the verified domain |
-| `LOVABLE_API_KEY` | Supabase function secret | AI gateway key |
+| `ANTHROPIC_API_KEY` | Supabase function secret | Claude API key (AI chat) |
 | `ALLOWED_ORIGINS` | Supabase function secret | prod origin(s), comma-separated (CORS) |
 | Auth redirect URLs | Supabase Auth | Vercel domain(s) |
 | Public signups | Supabase Auth | **disabled** |

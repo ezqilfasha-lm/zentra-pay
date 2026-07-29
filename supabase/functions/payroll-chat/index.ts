@@ -5,6 +5,15 @@ import { corsHeaders } from "../_shared/cors.ts";
 const MAX_TURNS = 20;
 const MAX_TOTAL_CHARS = 24000;
 
+// Anthropic Messages API (raw HTTP). This function is a streaming SSE proxy: it
+// calls Claude with stream:true and translates Anthropic's event stream into the
+// OpenAI-style `data: {choices:[{delta:{content}}]}` + `[DONE]` wire format that
+// the frontend (PayrollAIChat.tsx) already parses — so the frontend is unchanged.
+const ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages";
+const ANTHROPIC_VERSION = "2023-06-01";
+const MODEL = "claude-haiku-4-5"; // small, cost-effective model for a payroll FAQ assistant
+const MAX_TOKENS = 2048;
+
 const BASE_SYSTEM_PROMPT = `You are a knowledgeable Malaysian payroll assistant called "ZentraPay AI". You help users understand payroll concepts, statutory contributions, deductions, and Malaysian employment regulations.
 
 Key knowledge areas:
@@ -23,6 +32,54 @@ Guidelines:
 - When the user asks about their specific employees or payroll data, reference the data provided in the context below.
 - If the user asks about a specific employee, look them up by name in the data.`;
 
+// Translate Anthropic's SSE stream into the OpenAI-style SSE the frontend expects.
+function toOpenAIStyleStream(upstream: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+  const reader = upstream.getReader();
+  let buffer = "";
+
+  const emitText = (controller: ReadableStreamDefaultController, text: string) => {
+    const chunk = { choices: [{ delta: { content: text } }] };
+    controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
+  };
+
+  return new ReadableStream({
+    async pull(controller) {
+      const { done, value } = await reader.read();
+      if (done) {
+        controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+        controller.close();
+        return;
+      }
+      buffer += decoder.decode(value, { stream: true });
+
+      let idx: number;
+      while ((idx = buffer.indexOf("\n")) !== -1) {
+        let line = buffer.slice(0, idx);
+        buffer = buffer.slice(idx + 1);
+        if (line.endsWith("\r")) line = line.slice(0, -1);
+        if (!line.startsWith("data:")) continue; // skip `event:` lines and blanks
+        const json = line.slice(5).trim();
+        if (!json) continue;
+        try {
+          const evt = JSON.parse(json);
+          if (evt.type === "content_block_delta" && evt.delta?.type === "text_delta" && evt.delta.text) {
+            emitText(controller, evt.delta.text);
+          }
+          // Other event types (message_start, content_block_start/stop,
+          // message_delta, message_stop, ping) carry no user-facing text.
+        } catch {
+          // Ignore keepalive/non-JSON lines.
+        }
+      }
+    },
+    cancel() {
+      reader.cancel();
+    },
+  });
+}
+
 serve(async (req) => {
   const cors = corsHeaders(req);
   if (req.method === "OPTIONS") {
@@ -33,7 +90,7 @@ serve(async (req) => {
     // Require an authenticated user. verify_jwt is disabled at the gateway so the
     // browser CORS preflight (OPTIONS, sent without auth) can succeed; we enforce
     // authentication here in code instead. Without this, the endpoint is an open
-    // proxy that anyone can call to consume LOVABLE_API_KEY credits.
+    // proxy that anyone can call to consume ANTHROPIC_API_KEY credits.
     const authHeader = req.headers.get("Authorization");
     if (!authHeader?.startsWith("Bearer ")) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
@@ -60,9 +117,8 @@ serve(async (req) => {
     }
     const userId = claimsData.claims.sub;
 
-    // Validate and sanitize the chat transcript before it reaches the paid LLM.
-    // Only user/assistant turns with string content are kept; any client-supplied
-    // `system`/`tool` role is dropped so callers cannot override the system prompt.
+    // Validate and sanitize the chat transcript. Only user/assistant turns with
+    // string content are kept; any client-supplied `system`/`tool` role is dropped.
     const body = await req.json().catch(() => ({}));
     const rawMessages = Array.isArray(body?.messages) ? body.messages : null;
     if (!rawMessages) {
@@ -96,8 +152,16 @@ serve(async (req) => {
       });
     }
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
+    // Anthropic requires the first message to be from the user.
+    if (messages[0].role !== "user") {
+      return new Response(JSON.stringify({ error: "Conversation must start with a user message" }), {
+        status: 400,
+        headers: { ...cors, "Content-Type": "application/json" },
+      });
+    }
+
+    const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY");
+    if (!ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is not configured");
 
     // Fetch the authenticated user's data (RLS scopes rows to their company)
     const [empRes, runRes, psRes, profileRes] = await Promise.all([
@@ -146,44 +210,38 @@ ${payslipSummaries.join("\n") || "No payslips yet."}
 
     const systemPrompt = BASE_SYSTEM_PROMPT + contextBlock;
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const response = await fetch(ANTHROPIC_API_URL, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
+        "x-api-key": ANTHROPIC_API_KEY,
+        "anthropic-version": ANTHROPIC_VERSION,
+        "content-type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
-        messages: [
-          { role: "system", content: systemPrompt },
-          ...messages,
-        ],
+        model: MODEL,
+        max_tokens: MAX_TOKENS,
+        system: systemPrompt, // Anthropic takes the system prompt as a top-level field
+        messages,             // user/assistant turns only (already filtered above)
         stream: true,
       }),
     });
 
-    if (!response.ok) {
+    if (!response.ok || !response.body) {
       if (response.status === 429) {
         return new Response(JSON.stringify({ error: "Rate limit exceeded. Please try again in a moment." }), {
           status: 429,
           headers: { ...cors, "Content-Type": "application/json" },
         });
       }
-      if (response.status === 402) {
-        return new Response(JSON.stringify({ error: "AI usage limit reached. Please add credits to continue." }), {
-          status: 402,
-          headers: { ...cors, "Content-Type": "application/json" },
-        });
-      }
-      const t = await response.text();
-      console.error("AI gateway error:", response.status, t);
+      const t = await response.text().catch(() => "");
+      console.error("Anthropic API error:", response.status, t);
       return new Response(JSON.stringify({ error: "AI service error" }), {
-        status: 500,
+        status: 502,
         headers: { ...cors, "Content-Type": "application/json" },
       });
     }
 
-    return new Response(response.body, {
+    return new Response(toOpenAIStyleStream(response.body), {
       headers: { ...cors, "Content-Type": "text/event-stream" },
     });
   } catch (e) {

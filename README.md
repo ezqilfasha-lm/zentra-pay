@@ -49,8 +49,9 @@ The `service_role` key belongs only in Supabase Edge Function secrets, never the
 
 - **Migrations:** `supabase/migrations/` — apply with `supabase db push`.
 - **Edge functions:** `supabase/functions/` — deploy with `supabase functions deploy <name>`.
-  Required secrets include `LOVABLE_API_KEY` (payroll-chat), `RESEND_API_KEY` /
-  `RESEND_FROM_EMAIL` (send-payslip-email), and `ALLOWED_ORIGINS` (CORS allowlist).
+  Required secrets include `ANTHROPIC_API_KEY` (payroll-chat AI, Claude),
+  `RESEND_API_KEY` / `RESEND_FROM_EMAIL` (send-payslip-email), and
+  `ALLOWED_ORIGINS` (CORS allowlist).
 
 ## Deployment
 

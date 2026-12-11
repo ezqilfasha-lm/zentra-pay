@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
@@ -79,11 +80,11 @@ const Employees = () => {
   );
 
   const [form, setForm] = useState({
-    name: "", email: "", icNumber: "", position: "", taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: "", allowances: "", dateJoined: "", status: "ACTIVE" as EmployeeStatus,
+    name: "", email: "", icNumber: "", position: "", taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: "", allowances: "", dateJoined: "", status: "ACTIVE" as EmployeeStatus, isForeignWorker: false, skbbkOptedOut: false,
   });
 
   const resetForm = () => {
-    setForm({ name: "", email: "", icNumber: "", position: "", taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: "", allowances: "", dateJoined: "", status: "ACTIVE" });
+    setForm({ name: "", email: "", icNumber: "", position: "", taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: "", allowances: "", dateJoined: "", status: "ACTIVE", isForeignWorker: false, skbbkOptedOut: false });
     setEditingEmployee(null);
     setCustomItems([]);
   };
@@ -97,6 +98,7 @@ const Employees = () => {
       taxNumber: emp.taxNumber, epfNumber: emp.epfNumber, socsoNumber: emp.socsoNumber,
       eisNumber: emp.eisNumber, basicSalary: emp.basicSalary.toString(),
       allowances: emp.allowances.toString(), dateJoined: emp.dateJoined, status: emp.status,
+      isForeignWorker: emp.isForeignWorker || false, skbbkOptedOut: emp.skbbkOptedOut || false,
     });
     setCustomItems(emp.customPayItems ? [...emp.customPayItems] : []);
     setDialogOpen(true);
@@ -114,25 +116,27 @@ const Employees = () => {
       taxNumber: form.taxNumber.trim(), epfNumber: form.epfNumber.trim(), socsoNumber: form.socsoNumber.trim(),
       eisNumber: form.eisNumber.trim(), basicSalary: parseFloat(form.basicSalary),
       allowances: parseFloat(form.allowances) || 0, dateJoined: form.dateJoined, status: form.status,
+      isForeignWorker: form.isForeignWorker, skbbkOptedOut: !form.isForeignWorker && form.skbbkOptedOut,
       customPayItems: validItems,
     };
 
     setSaving(true);
-    if (editingEmployee) {
-      await updateEmployee(editingEmployee.id, data);
-      toast.success("Employee updated");
-    } else {
-      await addEmployee(data, activeCompanyId!);
-      toast.success("Employee added");
-    }
+    const saved = editingEmployee
+      ? await updateEmployee(editingEmployee.id, data)
+      : await addEmployee(data, activeCompanyId!);
     setSaving(false);
+    if (!saved) {
+      toast.error("Failed to save employee");
+      return;
+    }
+    toast.success(editingEmployee ? "Employee updated" : "Employee added");
     setDialogOpen(false);
     resetForm();
   };
 
   const handleDelete = async (id: string) => {
-    await deleteEmployee(id);
-    toast.success("Employee removed");
+    if (await deleteEmployee(id)) toast.success("Employee removed");
+    else toast.error("Failed to remove employee");
   };
 
   const openPayslipGen = (emp: Employee) => {
@@ -214,6 +218,20 @@ const Employees = () => {
                       <SelectItem value="TERMINATED">Terminated</SelectItem>
                     </SelectContent>
                   </Select>
+                </div>
+                <div className="flex items-center justify-between rounded-lg border p-3">
+                  <div>
+                    <Label htmlFor="foreign-worker">Foreign worker</Label>
+                    <p className="text-xs text-muted-foreground mt-0.5">No EIS; Lindung 24 Jam is mandatory</p>
+                  </div>
+                  <Switch id="foreign-worker" checked={form.isForeignWorker} onCheckedChange={(v) => setForm({ ...form, isForeignWorker: v })} />
+                </div>
+                <div className="flex items-center justify-between rounded-lg border p-3">
+                  <div>
+                    <Label htmlFor="skbbk-opt-out">Opted out of Lindung 24 Jam</Label>
+                    <p className="text-xs text-muted-foreground mt-0.5">Malaysian employees only, registered with PERKESO</p>
+                  </div>
+                  <Switch id="skbbk-opt-out" checked={!form.isForeignWorker && form.skbbkOptedOut} disabled={form.isForeignWorker} onCheckedChange={(v) => setForm({ ...form, skbbkOptedOut: v })} />
                 </div>
               </div>
 
@@ -398,9 +416,18 @@ const Employees = () => {
                           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(emp)}>
                             <Edit className="h-3.5 w-3.5" />
                           </Button>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDelete(emp.id)}>
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                          <ConfirmDialog
+                            trigger={
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive">
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            }
+                            title="Remove Employee"
+                            description={<>Are you sure you want to remove <strong>{emp.name}</strong>? They will no longer appear here or in new payroll runs. Their existing payslips are kept.</>}
+                            confirmLabel="Remove"
+                            destructive
+                            onConfirm={() => handleDelete(emp.id)}
+                          />
                         </div>
                       </td>
                     </tr>

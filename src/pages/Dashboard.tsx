@@ -1,6 +1,7 @@
 import { AppLayout } from "@/components/AppLayout";
 import { StatCard } from "@/components/StatCard";
 import { usePayrollStore } from "@/stores/payrollStore";
+import { payslipEmployeePosition } from "@/domain/payslipEmployee";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -157,7 +158,7 @@ const Dashboard = () => {
                     {latestPayslips.map((ps) => (
                       <tr key={ps.id} className="border-b border-border/50 last:border-0 hover:bg-muted/30 transition-colors">
                         <td className="py-3 px-4 font-medium text-foreground">{ps.employee?.name}</td>
-                        <td className="py-3 px-4 text-muted-foreground">{ps.employee?.position}</td>
+                        <td className="py-3 px-4 text-muted-foreground">{payslipEmployeePosition(ps)}</td>
                         <td className="py-3 px-4 text-right font-mono text-foreground">{fmt(ps.grossPay)}</td>
                         <td className="py-3 px-4 text-right font-mono text-destructive">{fmt(ps.totalDeductions)}</td>
                         <td className="py-3 px-4 text-right font-mono font-semibold text-foreground">{fmt(ps.netPay)}</td>
@@ -191,6 +192,7 @@ const Dashboard = () => {
                       { label: "EPF (Employer)", value: fmt(latestPayslips.reduce((s, p) => s + p.employerContributions.epfEmployer, 0)) },
                       { label: "SOCSO (Employee)", value: fmt(latestPayslips.reduce((s, p) => s + p.deductions.socsoEmployee, 0)) },
                       { label: "EIS (Employee)", value: fmt(latestPayslips.reduce((s, p) => s + p.deductions.eisEmployee, 0)) },
+                      { label: "Lindung 24 Jam (Employee)", value: fmt(latestPayslips.reduce((s, p) => s + (p.deductions.skbbkEmployee ?? 0), 0)) },
                       { label: "PCB / Tax (est.)", value: fmt(latestPayslips.reduce((s, p) => s + p.deductions.pcb, 0)) },
                     ].map((item) => (
                       <div key={item.label} className="flex justify-between items-center">

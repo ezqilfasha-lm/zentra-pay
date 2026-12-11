@@ -1,4 +1,4 @@
-import type { Company, User, Employee, StatutoryConfig, SocsoWageBand, PayrollRun, Payslip } from "./types";
+import type { Company, User, Employee, StatutoryConfig, PerkesoWageBand, PayrollRun, Payslip } from "./types";
 import { calculatePayroll } from "./payrollEngine";
 
 export const demoCompany: Company = {
@@ -107,91 +107,86 @@ export const defaultStatutoryConfig: StatutoryConfig = {
   epfEmployeeRate: 0.11,
   epfEmployerRate: 0.13,
   epfEmployerRateAbove5k: 0.12,
-  eisEmployeeRate: 0.002,
-  eisEmployerRate: 0.002,
-  eisWageCap: 6000, // Raised from RM5,000 to RM6,000 effective 1 Oct 2024 (PERKESO). See issue #11.
   pcbEnabled: true,
 };
 
-// Official PERKESO Act 4 (Act 800) "Jadual Caruman" — CATEGORY 1 (First Category:
-// employee under 60, both Employment Injury + Invalidity schemes), effective
-// 1 October 2024 with the RM6,000 wage ceiling.
+// PERKESO contribution schedules, one row per monthly wage band (RM6,000 ceiling since
+// 1 October 2024).
 //
-// Source: PERKESO contribution schedule as reproduced by quickhr.my/resources/blog/
-// socso-contribution-table (retrieved 2026-07-25). Cross-checked against a second
-// source at three checkpoints, all matching the official 0.5%(employee)/1.75%(employer)
-// construction on the band reference wage:
-//   • RM2,900.01–3,000  → employee 14.75, employer 51.65
-//   • RM3,900.01–4,000  → employee 19.75, employer 69.15
-//   • RM5,900.01–6,000  → employee 29.75, employer 104.15  (the ceiling)
-// Wages above RM6,000 are capped at the top band (handled in calculateSocso).
-// ⚠️ VERIFY these figures against the official PERKESO schedule before relying on them
-// for statutory filing.
-export const socsoTable: SocsoWageBand[] = [
-  { minWage: 0, maxWage: 30, employeeContribution: 0.10, employerContribution: 0.40 },
-  { minWage: 30.01, maxWage: 50, employeeContribution: 0.20, employerContribution: 0.70 },
-  { minWage: 50.01, maxWage: 70, employeeContribution: 0.30, employerContribution: 1.10 },
-  { minWage: 70.01, maxWage: 100, employeeContribution: 0.40, employerContribution: 1.50 },
-  { minWage: 100.01, maxWage: 140, employeeContribution: 0.60, employerContribution: 2.10 },
-  { minWage: 140.01, maxWage: 200, employeeContribution: 0.85, employerContribution: 2.95 },
-  { minWage: 200.01, maxWage: 300, employeeContribution: 1.25, employerContribution: 4.35 },
-  { minWage: 300.01, maxWage: 400, employeeContribution: 1.75, employerContribution: 6.15 },
-  { minWage: 400.01, maxWage: 500, employeeContribution: 2.25, employerContribution: 7.85 },
-  { minWage: 500.01, maxWage: 600, employeeContribution: 2.75, employerContribution: 9.65 },
-  { minWage: 600.01, maxWage: 700, employeeContribution: 3.25, employerContribution: 11.35 },
-  { minWage: 700.01, maxWage: 800, employeeContribution: 3.75, employerContribution: 13.15 },
-  { minWage: 800.01, maxWage: 900, employeeContribution: 4.25, employerContribution: 14.85 },
-  { minWage: 900.01, maxWage: 1000, employeeContribution: 4.75, employerContribution: 16.65 },
-  { minWage: 1000.01, maxWage: 1100, employeeContribution: 5.25, employerContribution: 18.35 },
-  { minWage: 1100.01, maxWage: 1200, employeeContribution: 5.75, employerContribution: 20.15 },
-  { minWage: 1200.01, maxWage: 1300, employeeContribution: 6.25, employerContribution: 21.85 },
-  { minWage: 1300.01, maxWage: 1400, employeeContribution: 6.75, employerContribution: 23.65 },
-  { minWage: 1400.01, maxWage: 1500, employeeContribution: 7.25, employerContribution: 25.35 },
-  { minWage: 1500.01, maxWage: 1600, employeeContribution: 7.75, employerContribution: 27.15 },
-  { minWage: 1600.01, maxWage: 1700, employeeContribution: 8.25, employerContribution: 28.85 },
-  { minWage: 1700.01, maxWage: 1800, employeeContribution: 8.75, employerContribution: 30.65 },
-  { minWage: 1800.01, maxWage: 1900, employeeContribution: 9.25, employerContribution: 32.35 },
-  { minWage: 1900.01, maxWage: 2000, employeeContribution: 9.75, employerContribution: 34.15 },
-  { minWage: 2000.01, maxWage: 2100, employeeContribution: 10.25, employerContribution: 35.85 },
-  { minWage: 2100.01, maxWage: 2200, employeeContribution: 10.75, employerContribution: 37.65 },
-  { minWage: 2200.01, maxWage: 2300, employeeContribution: 11.25, employerContribution: 39.35 },
-  { minWage: 2300.01, maxWage: 2400, employeeContribution: 11.75, employerContribution: 41.15 },
-  { minWage: 2400.01, maxWage: 2500, employeeContribution: 12.25, employerContribution: 42.85 },
-  { minWage: 2500.01, maxWage: 2600, employeeContribution: 12.75, employerContribution: 44.65 },
-  { minWage: 2600.01, maxWage: 2700, employeeContribution: 13.25, employerContribution: 46.35 },
-  { minWage: 2700.01, maxWage: 2800, employeeContribution: 13.75, employerContribution: 48.15 },
-  { minWage: 2800.01, maxWage: 2900, employeeContribution: 14.25, employerContribution: 49.85 },
-  { minWage: 2900.01, maxWage: 3000, employeeContribution: 14.75, employerContribution: 51.65 },
-  { minWage: 3000.01, maxWage: 3100, employeeContribution: 15.25, employerContribution: 53.35 },
-  { minWage: 3100.01, maxWage: 3200, employeeContribution: 15.75, employerContribution: 55.15 },
-  { minWage: 3200.01, maxWage: 3300, employeeContribution: 16.25, employerContribution: 56.85 },
-  { minWage: 3300.01, maxWage: 3400, employeeContribution: 16.75, employerContribution: 58.65 },
-  { minWage: 3400.01, maxWage: 3500, employeeContribution: 17.25, employerContribution: 60.35 },
-  { minWage: 3500.01, maxWage: 3600, employeeContribution: 17.75, employerContribution: 62.15 },
-  { minWage: 3600.01, maxWage: 3700, employeeContribution: 18.25, employerContribution: 63.85 },
-  { minWage: 3700.01, maxWage: 3800, employeeContribution: 18.75, employerContribution: 65.65 },
-  { minWage: 3800.01, maxWage: 3900, employeeContribution: 19.25, employerContribution: 67.35 },
-  { minWage: 3900.01, maxWage: 4000, employeeContribution: 19.75, employerContribution: 69.15 },
-  { minWage: 4000.01, maxWage: 4100, employeeContribution: 20.25, employerContribution: 70.85 },
-  { minWage: 4100.01, maxWage: 4200, employeeContribution: 20.75, employerContribution: 72.65 },
-  { minWage: 4200.01, maxWage: 4300, employeeContribution: 21.25, employerContribution: 74.35 },
-  { minWage: 4300.01, maxWage: 4400, employeeContribution: 21.75, employerContribution: 76.15 },
-  { minWage: 4400.01, maxWage: 4500, employeeContribution: 22.25, employerContribution: 77.85 },
-  { minWage: 4500.01, maxWage: 4600, employeeContribution: 22.75, employerContribution: 79.65 },
-  { minWage: 4600.01, maxWage: 4700, employeeContribution: 23.25, employerContribution: 81.35 },
-  { minWage: 4700.01, maxWage: 4800, employeeContribution: 23.75, employerContribution: 83.15 },
-  { minWage: 4800.01, maxWage: 4900, employeeContribution: 24.25, employerContribution: 84.85 },
-  { minWage: 4900.01, maxWage: 5000, employeeContribution: 24.75, employerContribution: 86.65 },
-  { minWage: 5000.01, maxWage: 5100, employeeContribution: 25.25, employerContribution: 88.35 },
-  { minWage: 5100.01, maxWage: 5200, employeeContribution: 25.75, employerContribution: 90.15 },
-  { minWage: 5200.01, maxWage: 5300, employeeContribution: 26.25, employerContribution: 91.85 },
-  { minWage: 5300.01, maxWage: 5400, employeeContribution: 26.75, employerContribution: 93.65 },
-  { minWage: 5400.01, maxWage: 5500, employeeContribution: 27.25, employerContribution: 95.35 },
-  { minWage: 5500.01, maxWage: 5600, employeeContribution: 27.75, employerContribution: 97.15 },
-  { minWage: 5600.01, maxWage: 5700, employeeContribution: 28.25, employerContribution: 98.85 },
-  { minWage: 5700.01, maxWage: 5800, employeeContribution: 28.75, employerContribution: 100.65 },
-  { minWage: 5800.01, maxWage: 5900, employeeContribution: 29.25, employerContribution: 102.35 },
-  { minWage: 5900.01, maxWage: 6000, employeeContribution: 29.75, employerContribution: 104.15 },
+// Sources, both official PERKESO publications (retrieved 2026-12-11):
+//   • SOCSO first category + Lindung 24 Jam (SKBBK), effective 1 June 2026 — Appendix 1 of
+//     "FAQ: Text File Format for Employee Contributions"
+//     perkeso.gov.my/images/lindung/lindung-24-jam/FAQ_TextFileFormat_EN.pdf
+//   • EIS — "Rate of Contribution Employment Insurance System (Act 800)"
+//     perkeso.gov.my/images/dokumen/151124-Rate%20Contribution%20ACT%20800.pdf
+//
+// Not modelled: the second category (employees aged 60 and above), and the higher SKBBK
+// schedules due from June 2028 and June 2031.
+export const perkesoTable: PerkesoWageBand[] = [
+  { maxWage: 30, socsoEmployee: 0.10, socsoEmployer: 0.40, skbbkEmployee: 0.20, eisEachSide: 0.05 },
+  { maxWage: 50, socsoEmployee: 0.20, socsoEmployer: 0.70, skbbkEmployee: 0.30, eisEachSide: 0.10 },
+  { maxWage: 70, socsoEmployee: 0.30, socsoEmployer: 1.10, skbbkEmployee: 0.50, eisEachSide: 0.15 },
+  { maxWage: 100, socsoEmployee: 0.40, socsoEmployer: 1.50, skbbkEmployee: 0.65, eisEachSide: 0.20 },
+  { maxWage: 140, socsoEmployee: 0.60, socsoEmployer: 2.10, skbbkEmployee: 0.90, eisEachSide: 0.25 },
+  { maxWage: 200, socsoEmployee: 0.85, socsoEmployer: 2.95, skbbkEmployee: 1.25, eisEachSide: 0.35 },
+  { maxWage: 300, socsoEmployee: 1.25, socsoEmployer: 4.35, skbbkEmployee: 1.85, eisEachSide: 0.50 },
+  { maxWage: 400, socsoEmployee: 1.75, socsoEmployer: 6.15, skbbkEmployee: 2.65, eisEachSide: 0.70 },
+  { maxWage: 500, socsoEmployee: 2.25, socsoEmployer: 7.85, skbbkEmployee: 3.35, eisEachSide: 0.90 },
+  { maxWage: 600, socsoEmployee: 2.75, socsoEmployer: 9.65, skbbkEmployee: 4.15, eisEachSide: 1.10 },
+  { maxWage: 700, socsoEmployee: 3.25, socsoEmployer: 11.35, skbbkEmployee: 4.85, eisEachSide: 1.30 },
+  { maxWage: 800, socsoEmployee: 3.75, socsoEmployer: 13.15, skbbkEmployee: 5.65, eisEachSide: 1.50 },
+  { maxWage: 900, socsoEmployee: 4.25, socsoEmployer: 14.85, skbbkEmployee: 6.35, eisEachSide: 1.70 },
+  { maxWage: 1000, socsoEmployee: 4.75, socsoEmployer: 16.65, skbbkEmployee: 7.15, eisEachSide: 1.90 },
+  { maxWage: 1100, socsoEmployee: 5.25, socsoEmployer: 18.35, skbbkEmployee: 7.85, eisEachSide: 2.10 },
+  { maxWage: 1200, socsoEmployee: 5.75, socsoEmployer: 20.15, skbbkEmployee: 8.65, eisEachSide: 2.30 },
+  { maxWage: 1300, socsoEmployee: 6.25, socsoEmployer: 21.85, skbbkEmployee: 9.35, eisEachSide: 2.50 },
+  { maxWage: 1400, socsoEmployee: 6.75, socsoEmployer: 23.65, skbbkEmployee: 10.15, eisEachSide: 2.70 },
+  { maxWage: 1500, socsoEmployee: 7.25, socsoEmployer: 25.35, skbbkEmployee: 10.85, eisEachSide: 2.90 },
+  { maxWage: 1600, socsoEmployee: 7.75, socsoEmployer: 27.15, skbbkEmployee: 11.65, eisEachSide: 3.10 },
+  { maxWage: 1700, socsoEmployee: 8.25, socsoEmployer: 28.85, skbbkEmployee: 12.35, eisEachSide: 3.30 },
+  { maxWage: 1800, socsoEmployee: 8.75, socsoEmployer: 30.65, skbbkEmployee: 13.15, eisEachSide: 3.50 },
+  { maxWage: 1900, socsoEmployee: 9.25, socsoEmployer: 32.35, skbbkEmployee: 13.85, eisEachSide: 3.70 },
+  { maxWage: 2000, socsoEmployee: 9.75, socsoEmployer: 34.15, skbbkEmployee: 14.65, eisEachSide: 3.90 },
+  { maxWage: 2100, socsoEmployee: 10.25, socsoEmployer: 35.85, skbbkEmployee: 15.35, eisEachSide: 4.10 },
+  { maxWage: 2200, socsoEmployee: 10.75, socsoEmployer: 37.65, skbbkEmployee: 16.15, eisEachSide: 4.30 },
+  { maxWage: 2300, socsoEmployee: 11.25, socsoEmployer: 39.35, skbbkEmployee: 16.85, eisEachSide: 4.50 },
+  { maxWage: 2400, socsoEmployee: 11.75, socsoEmployer: 41.15, skbbkEmployee: 17.65, eisEachSide: 4.70 },
+  { maxWage: 2500, socsoEmployee: 12.25, socsoEmployer: 42.85, skbbkEmployee: 18.35, eisEachSide: 4.90 },
+  { maxWage: 2600, socsoEmployee: 12.75, socsoEmployer: 44.65, skbbkEmployee: 19.15, eisEachSide: 5.10 },
+  { maxWage: 2700, socsoEmployee: 13.25, socsoEmployer: 46.35, skbbkEmployee: 19.85, eisEachSide: 5.30 },
+  { maxWage: 2800, socsoEmployee: 13.75, socsoEmployer: 48.15, skbbkEmployee: 20.65, eisEachSide: 5.50 },
+  { maxWage: 2900, socsoEmployee: 14.25, socsoEmployer: 49.85, skbbkEmployee: 21.35, eisEachSide: 5.70 },
+  { maxWage: 3000, socsoEmployee: 14.75, socsoEmployer: 51.65, skbbkEmployee: 22.15, eisEachSide: 5.90 },
+  { maxWage: 3100, socsoEmployee: 15.25, socsoEmployer: 53.35, skbbkEmployee: 22.85, eisEachSide: 6.10 },
+  { maxWage: 3200, socsoEmployee: 15.75, socsoEmployer: 55.15, skbbkEmployee: 23.65, eisEachSide: 6.30 },
+  { maxWage: 3300, socsoEmployee: 16.25, socsoEmployer: 56.85, skbbkEmployee: 24.35, eisEachSide: 6.50 },
+  { maxWage: 3400, socsoEmployee: 16.75, socsoEmployer: 58.65, skbbkEmployee: 25.15, eisEachSide: 6.70 },
+  { maxWage: 3500, socsoEmployee: 17.25, socsoEmployer: 60.35, skbbkEmployee: 25.85, eisEachSide: 6.90 },
+  { maxWage: 3600, socsoEmployee: 17.75, socsoEmployer: 62.15, skbbkEmployee: 26.65, eisEachSide: 7.10 },
+  { maxWage: 3700, socsoEmployee: 18.25, socsoEmployer: 63.85, skbbkEmployee: 27.35, eisEachSide: 7.30 },
+  { maxWage: 3800, socsoEmployee: 18.75, socsoEmployer: 65.65, skbbkEmployee: 28.15, eisEachSide: 7.50 },
+  { maxWage: 3900, socsoEmployee: 19.25, socsoEmployer: 67.35, skbbkEmployee: 28.85, eisEachSide: 7.70 },
+  { maxWage: 4000, socsoEmployee: 19.75, socsoEmployer: 69.15, skbbkEmployee: 29.65, eisEachSide: 7.90 },
+  { maxWage: 4100, socsoEmployee: 20.25, socsoEmployer: 70.85, skbbkEmployee: 30.35, eisEachSide: 8.10 },
+  { maxWage: 4200, socsoEmployee: 20.75, socsoEmployer: 72.65, skbbkEmployee: 31.15, eisEachSide: 8.30 },
+  { maxWage: 4300, socsoEmployee: 21.25, socsoEmployer: 74.35, skbbkEmployee: 31.85, eisEachSide: 8.50 },
+  { maxWage: 4400, socsoEmployee: 21.75, socsoEmployer: 76.15, skbbkEmployee: 32.65, eisEachSide: 8.70 },
+  { maxWage: 4500, socsoEmployee: 22.25, socsoEmployer: 77.85, skbbkEmployee: 33.35, eisEachSide: 8.90 },
+  { maxWage: 4600, socsoEmployee: 22.75, socsoEmployer: 79.65, skbbkEmployee: 34.15, eisEachSide: 9.10 },
+  { maxWage: 4700, socsoEmployee: 23.25, socsoEmployer: 81.35, skbbkEmployee: 34.85, eisEachSide: 9.30 },
+  { maxWage: 4800, socsoEmployee: 23.75, socsoEmployer: 83.15, skbbkEmployee: 35.65, eisEachSide: 9.50 },
+  { maxWage: 4900, socsoEmployee: 24.25, socsoEmployer: 84.85, skbbkEmployee: 36.35, eisEachSide: 9.70 },
+  { maxWage: 5000, socsoEmployee: 24.75, socsoEmployer: 86.65, skbbkEmployee: 37.15, eisEachSide: 9.90 },
+  { maxWage: 5100, socsoEmployee: 25.25, socsoEmployer: 88.35, skbbkEmployee: 37.85, eisEachSide: 10.10 },
+  { maxWage: 5200, socsoEmployee: 25.75, socsoEmployer: 90.15, skbbkEmployee: 38.65, eisEachSide: 10.30 },
+  { maxWage: 5300, socsoEmployee: 26.25, socsoEmployer: 91.85, skbbkEmployee: 39.35, eisEachSide: 10.50 },
+  { maxWage: 5400, socsoEmployee: 26.75, socsoEmployer: 93.65, skbbkEmployee: 40.15, eisEachSide: 10.70 },
+  { maxWage: 5500, socsoEmployee: 27.25, socsoEmployer: 95.35, skbbkEmployee: 40.85, eisEachSide: 10.90 },
+  { maxWage: 5600, socsoEmployee: 27.75, socsoEmployer: 97.15, skbbkEmployee: 41.65, eisEachSide: 11.10 },
+  { maxWage: 5700, socsoEmployee: 28.25, socsoEmployer: 98.85, skbbkEmployee: 42.35, eisEachSide: 11.30 },
+  { maxWage: 5800, socsoEmployee: 28.75, socsoEmployer: 100.65, skbbkEmployee: 43.15, eisEachSide: 11.50 },
+  { maxWage: 5900, socsoEmployee: 29.25, socsoEmployer: 102.35, skbbkEmployee: 43.85, eisEachSide: 11.70 },
+  { maxWage: 6000, socsoEmployee: 29.75, socsoEmployer: 104.15, skbbkEmployee: 44.65, eisEachSide: 11.90 },
 ];
 
 // Generate demo payroll
@@ -207,9 +202,9 @@ export function generateDemoPayroll(): { run: PayrollRun; payslips: Payslip[] } 
 
   const payslips: Payslip[] = demoEmployees.map((emp, i) => {
     const result = calculatePayroll(
-      { employee: emp },
+      { employee: emp, period: { month: run.month, year: run.year } },
       defaultStatutoryConfig,
-      socsoTable
+      perkesoTable
     );
     return {
       id: `ps-00${i + 1}`,

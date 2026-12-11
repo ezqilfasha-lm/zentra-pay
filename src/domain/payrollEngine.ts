@@ -1,7 +1,8 @@
 import type {
   Employee,
   StatutoryConfig,
-  SocsoWageBand,
+  PerkesoWageBand,
+  PayrollPeriod,
   PayslipEarnings,
   PayslipDeductions,
   PayslipEmployerContributions,
@@ -10,6 +11,7 @@ import type {
 
 interface PayrollInput {
   employee: Employee;
+  period: PayrollPeriod;
   overtime?: number;
   bonus?: number;
   commissions?: number;
@@ -28,7 +30,7 @@ interface PayrollResult {
 export function calculatePayroll(
   input: PayrollInput,
   config: StatutoryConfig,
-  socsoTable: SocsoWageBand[],
+  perkesoTable: PerkesoWageBand[],
 ): PayrollResult {
   const customItems = (input.employee.customPayItems || []).filter((i) => i.active);
 
@@ -84,13 +86,11 @@ export function calculatePayroll(
   const epfEmployee = roundEpf(statutoryGross * config.epfEmployeeRate, statutoryGross);
   const epfEmployer = roundEpf(statutoryGross * epfEmployerRate, statutoryGross);
 
-  // SOCSO Calculation (wage band lookup on statutory gross)
-  const socsoResult = calculateSocso(statutoryGross, socsoTable);
-
-  // EIS Calculation (on statutory gross)
-  const eisWage = Math.min(statutoryGross, config.eisWageCap);
-  const eisEmployee = Math.round(eisWage * config.eisEmployeeRate * 100) / 100;
-  const eisEmployer = Math.round(eisWage * config.eisEmployerRate * 100) / 100;
+  const band = findWageBand(statutoryGross, perkesoTable);
+  const socsoEmployee = band?.socsoEmployee ?? 0;
+  const socsoEmployer = band?.socsoEmployer ?? 0;
+  const eisEachSide = input.employee.isForeignWorker ? 0 : band?.eisEachSide ?? 0;
+  const skbbkEmployee = contributesToSkbbk(input.employee, input.period) ? band?.skbbkEmployee ?? 0 : 0;
 
   // PCB (progressive on annual chargeable income after standard reliefs)
   const pcb = config.pcbEnabled ? calculatePCB(statutoryGross, epfEmployee) : 0;
@@ -106,20 +106,21 @@ export function calculatePayroll(
 
   const deductions: PayslipDeductions = {
     epfEmployee,
-    socsoEmployee: socsoResult.employeeContribution,
-    eisEmployee,
+    socsoEmployee,
+    eisEmployee: eisEachSide,
+    skbbkEmployee,
     pcb,
     customDeductions: customDeductions.length > 0 ? customDeductions : undefined,
   };
 
   const employerContributions: PayslipEmployerContributions = {
     epfEmployer,
-    socsoEmployer: socsoResult.employerContribution,
-    eisEmployer,
+    socsoEmployer,
+    eisEmployer: eisEachSide,
   };
 
   const totalDeductions =
-    deductions.epfEmployee + deductions.socsoEmployee + deductions.eisEmployee + deductions.pcb + totalCustomDeductions;
+    Math.round((epfEmployee + socsoEmployee + eisEachSide + skbbkEmployee + pcb + totalCustomDeductions) * 100) / 100;
 
   const netPay = Math.round((grossPay - totalDeductions) * 100) / 100;
 
@@ -144,31 +145,22 @@ function resolveAmount(item: CustomPayItem, basicSalary: number): number {
 // whole ringgit (EPF Third Schedule — no sen); above RM20,000 the exact amount (2dp).
 function roundEpf(amount: number, epfWage: number): number {
   if (epfWage <= 20000) {
-    return Math.ceil(amount - 1e-9);
+    return Math.ceil(amount - 1e-9) || 0;
   }
   return Math.round(amount * 100) / 100;
 }
 
-function calculateSocso(
-  wage: number,
-  table: SocsoWageBand[],
-): { employeeContribution: number; employerContribution: number } {
-  // No wages → no contribution (the official schedule's lowest band starts at RM0.01).
-  if (wage <= 0) {
-    return { employeeContribution: 0, employerContribution: 0 };
-  }
-  const band = table.find((b) => wage >= b.minWage && wage <= b.maxWage);
-  if (!band) {
-    const lastBand = table[table.length - 1];
-    return {
-      employeeContribution: lastBand?.employeeContribution || 0,
-      employerContribution: lastBand?.employerContribution || 0,
-    };
-  }
-  return {
-    employeeContribution: band.employeeContribution,
-    employerContribution: band.employerContribution,
-  };
+function findWageBand(wage: number, table: PerkesoWageBand[]): PerkesoWageBand | undefined {
+  if (wage <= 0) return undefined;
+  return table.find((b) => wage <= b.maxWage) ?? table[table.length - 1];
+}
+
+const SKBBK_START: PayrollPeriod = { month: 6, year: 2026 };
+
+function contributesToSkbbk(employee: Employee, period: PayrollPeriod): boolean {
+  const inForce = period.year > SKBBK_START.year || (period.year === SKBBK_START.year && period.month >= SKBBK_START.month);
+  const mandatory = employee.isForeignWorker;
+  return inForce && (mandatory || !employee.skbbkOptedOut);
 }
 
 // ⚠️ ESTIMATE — improved, but still not the official cumulative LHDN MTD. It annualises

@@ -19,7 +19,8 @@ const BASE_SYSTEM_PROMPT = `You are a knowledgeable Malaysian payroll assistant 
 Key knowledge areas:
 - **EPF (KWSP)**: Employee contribution 11% of wages. Employer contribution 13% for wages ≤ RM5,000, 12% for wages > RM5,000.
 - **SOCSO (PERKESO)**: Provides employment injury and invalidity coverage. Contributions are based on wage bands (ceiling RM6,000/month since 1 Oct 2024).
-- **EIS (SIP)**: Employment Insurance System at 0.2% each for employee and employer (wage ceiling RM6,000).
+- **EIS (SIP)**: Employment Insurance System, about 0.2% each for employee and employer, charged by PERKESO wage band (ceiling RM6,000, maximum RM11.90 each). Foreign workers are not covered.
+- **Lindung 24 Jam (SKBBK)**: Non-employment injury cover, effective 1 June 2026. Employee-only contribution of about 0.75% by PERKESO wage band (maximum RM44.65/month). Mandatory for foreign workers; Malaysian employees are enrolled unless they opted out.
 - **PCB (MTD)**: Monthly Tax Deduction — progressive income tax deducted at source. Brackets range from 0% to 30% based on chargeable income.
 - **EA Form**: Annual remuneration statement employers must provide by end of February.
 - **HRDF**: Human Resources Development Fund levy for qualifying employers.
@@ -165,7 +166,7 @@ serve(async (req) => {
 
     // Fetch the authenticated user's data (RLS scopes rows to their company)
     const [empRes, runRes, psRes, profileRes] = await Promise.all([
-      supabase.from("employees").select("name, position, basic_salary, allowances, status, date_joined, custom_pay_items").order("name"),
+      supabase.from("employees").select("name, position, basic_salary, allowances, status, date_joined, custom_pay_items").eq("deleted", false).order("name"),
       supabase.from("payroll_runs").select("month, year, status, created_at").order("created_at", { ascending: false }).limit(5),
       supabase.from("payslips").select("employee_id, gross_pay, net_pay, total_deductions, earnings, deductions, employer_contributions, payroll_run_id").order("created_at", { ascending: false }).limit(20),
       supabase.from("profiles").select("company_name, company_registration").eq("id", userId).single(),
@@ -190,7 +191,7 @@ serve(async (req) => {
     const payslipSummaries = payslips.slice(0, 10).map((p: any) => {
       const deductions = p.deductions || {};
       const employer = p.employer_contributions || {};
-      return `- Gross: RM${p.gross_pay} | Deductions: RM${p.total_deductions} | Net: RM${p.net_pay} | EPF(emp): RM${deductions.epf || 0} | SOCSO(emp): RM${deductions.socso || 0} | EIS(emp): RM${deductions.eis || 0} | PCB: RM${deductions.pcb || 0} | EPF(er): RM${employer.epf || 0} | SOCSO(er): RM${employer.socso || 0} | EIS(er): RM${employer.eis || 0}`;
+      return `- Gross: RM${p.gross_pay} | Deductions: RM${p.total_deductions} | Net: RM${p.net_pay} | EPF(emp): RM${deductions.epfEmployee || 0} | SOCSO(emp): RM${deductions.socsoEmployee || 0} | EIS(emp): RM${deductions.eisEmployee || 0} | SKBBK(emp): RM${deductions.skbbkEmployee || 0} | PCB: RM${deductions.pcb || 0} | EPF(er): RM${employer.epfEmployer || 0} | SOCSO(er): RM${employer.socsoEmployer || 0} | EIS(er): RM${employer.eisEmployer || 0}`;
     });
 
     const contextBlock = `

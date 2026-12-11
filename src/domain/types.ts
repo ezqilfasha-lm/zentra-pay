@@ -47,6 +47,9 @@ export interface Employee {
   allowances: number;
   dateJoined: string;
   status: EmployeeStatus;
+  deleted?: boolean;
+  isForeignWorker?: boolean;
+  skbbkOptedOut?: boolean;
   customPayItems?: CustomPayItem[];
   createdAt: string;
 }
@@ -56,9 +59,6 @@ export interface StatutoryConfig {
   epfEmployeeRate: number;
   epfEmployerRate: number;
   epfEmployerRateAbove5k: number;
-  eisEmployeeRate: number;
-  eisEmployerRate: number;
-  eisWageCap: number;
   pcbEnabled: boolean;
   // Attendance-based overtime (optional, configured per company). Kept on this
   // object because payroll runs read statutory + overtime config together.
@@ -67,11 +67,17 @@ export interface StatutoryConfig {
   overtimeRateMultiplier?: number;
 }
 
-export interface SocsoWageBand {
-  minWage: number;
+export interface PerkesoWageBand {
   maxWage: number;
-  employeeContribution: number;
-  employerContribution: number;
+  socsoEmployee: number;
+  socsoEmployer: number;
+  skbbkEmployee: number;
+  eisEachSide: number;
+}
+
+export interface PayrollPeriod {
+  month: number;
+  year: number;
 }
 
 export interface PayrollRun {
@@ -96,6 +102,7 @@ export interface PayslipDeductions {
   epfEmployee: number;
   socsoEmployee: number;
   eisEmployee: number;
+  skbbkEmployee?: number;
   pcb: number;
   customDeductions?: { name: string; amount: number }[];
 }

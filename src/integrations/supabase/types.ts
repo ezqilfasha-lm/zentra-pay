@@ -207,13 +207,16 @@ export type Database = {
           custom_pay_items: Json | null
           custom_role_id: string | null
           date_joined: string | null
+          deleted: boolean
           eis_number: string
           email: string | null
           epf_number: string
           ic_number: string
           id: string
+          is_foreign_worker: boolean
           name: string
           position: string
+          skbbk_opted_out: boolean
           socso_number: string
           status: string
           tax_number: string
@@ -228,13 +231,16 @@ export type Database = {
           custom_pay_items?: Json | null
           custom_role_id?: string | null
           date_joined?: string | null
+          deleted?: boolean
           eis_number?: string
           email?: string | null
           epf_number?: string
           ic_number: string
           id?: string
+          is_foreign_worker?: boolean
           name: string
           position?: string
+          skbbk_opted_out?: boolean
           socso_number?: string
           status?: string
           tax_number?: string
@@ -249,13 +255,16 @@ export type Database = {
           custom_pay_items?: Json | null
           custom_role_id?: string | null
           date_joined?: string | null
+          deleted?: boolean
           eis_number?: string
           email?: string | null
           epf_number?: string
           ic_number?: string
           id?: string
+          is_foreign_worker?: boolean
           name?: string
           position?: string
+          skbbk_opted_out?: boolean
           socso_number?: string
           status?: string
           tax_number?: string

@@ -354,9 +354,9 @@ const Settings = () => {
 
   return (
     <AppLayout title="Settings">
-      <div className="max-w-2xl space-y-8 animate-fade-in">
+      <div className="animate-fade-in columns-1 gap-5 xl:columns-2 [&>*]:mb-5 [&>*]:break-inside-avoid">
         {/* Admin Profile */}
-        <div className="bg-card border rounded-xl p-6">
+        <div className="glass rounded-3xl p-6">
           <h3 className="font-semibold text-foreground mb-4">Your Profile</h3>
           <div className="space-y-4">
             <div className="space-y-2">
@@ -380,7 +380,7 @@ const Settings = () => {
         </div>
 
         {/* Database Backups */}
-        <div className="bg-card border rounded-xl p-6">
+        <div className="glass rounded-3xl p-6">
           <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2">
             <Database className="h-5 w-5" />
             Database Backups
@@ -533,7 +533,7 @@ const Settings = () => {
         <RolesPermissions />
 
         {/* Attendance & Overtime Integration */}
-        <div className="bg-card border rounded-xl p-6">
+        <div className="glass rounded-3xl p-6">
           <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2">
             <Clock className="h-5 w-5" />
             Attendance & Overtime
@@ -566,7 +566,7 @@ const Settings = () => {
                     value={overtimeThreshold}
                     onChange={(e) => setOvertimeThreshold(e.target.value)}
                     placeholder="8"
-                    className="font-mono"
+                    className="tabular-nums"
                   />
                   <p className="text-xs text-muted-foreground">Hours worked beyond this are overtime</p>
                 </div>
@@ -578,7 +578,7 @@ const Settings = () => {
                     value={overtimeMultiplier}
                     onChange={(e) => setOvertimeMultiplier(e.target.value)}
                     placeholder="1.5"
-                    className="font-mono"
+                    className="tabular-nums"
                   />
                   <p className="text-xs text-muted-foreground">Hourly rate × multiplier (e.g., 1.5x)</p>
                 </div>
@@ -595,7 +595,7 @@ const Settings = () => {
         </div>
 
         {/* Statutory Rates */}
-        <div className="bg-card border rounded-xl p-6">
+        <div className="glass rounded-3xl p-6">
           <h3 className="font-semibold text-foreground mb-2">Statutory Rates</h3>
           <p className="text-xs text-muted-foreground mb-4">
             {ratesUnlocked
@@ -611,7 +611,7 @@ const Settings = () => {
                 }
                 onChange={(e) => setEditRates({ ...editRates, epfEmployeeRate: e.target.value })}
                 readOnly={!ratesUnlocked}
-                className={ratesUnlocked ? "font-mono" : "bg-muted font-mono"}
+                className={ratesUnlocked ? "tabular-nums" : "bg-muted tabular-nums"}
               />
             </div>
             <div className="space-y-2">
@@ -622,7 +622,7 @@ const Settings = () => {
                 }
                 onChange={(e) => setEditRates({ ...editRates, epfEmployerRate: e.target.value })}
                 readOnly={!ratesUnlocked}
-                className={ratesUnlocked ? "font-mono" : "bg-muted font-mono"}
+                className={ratesUnlocked ? "tabular-nums" : "bg-muted tabular-nums"}
               />
             </div>
             <div className="space-y-2">
@@ -635,12 +635,12 @@ const Settings = () => {
                 }
                 onChange={(e) => setEditRates({ ...editRates, epfEmployerRateAbove5k: e.target.value })}
                 readOnly={!ratesUnlocked}
-                className={ratesUnlocked ? "font-mono" : "bg-muted font-mono"}
+                className={ratesUnlocked ? "tabular-nums" : "bg-muted tabular-nums"}
               />
             </div>
             <div className="space-y-2">
               <Label>SOCSO, EIS and Lindung 24 Jam</Label>
-              <Input value="PERKESO schedule (RM6,000 ceiling)" readOnly className="bg-muted font-mono" />
+              <Input value="PERKESO schedule (RM6,000 ceiling)" readOnly className="bg-muted tabular-nums" />
             </div>
           </div>
           <Separator className="my-4" />
@@ -684,7 +684,7 @@ const Settings = () => {
         </div>
 
         {/* Data Management */}
-        <div className="bg-card border border-destructive/30 rounded-xl p-6">
+        <div className="glass rounded-3xl !border-destructive/30 p-6">
           <h3 className="font-semibold text-destructive mb-2">Data Management</h3>
           <p className="text-xs text-muted-foreground mb-4">
             Clear all employee records, payroll runs, and payslips to start fresh.
@@ -714,13 +714,13 @@ const Settings = () => {
               </DialogHeader>
               <div className="space-y-4">
                 <p className="text-sm text-muted-foreground">
-                  Type <span className="font-mono font-semibold text-foreground">{RESET_CONFIRM_WORD}</span> to confirm:
+                  Type <span className="tabular-nums font-semibold text-foreground">{RESET_CONFIRM_WORD}</span> to confirm:
                 </p>
                 <Input
                   value={resetConfirm}
                   onChange={(e) => setResetConfirm(e.target.value)}
                   placeholder={RESET_CONFIRM_WORD}
-                  className="font-mono"
+                  className="tabular-nums"
                   autoComplete="off"
                 />
               </div>

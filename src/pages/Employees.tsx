@@ -255,7 +255,7 @@ const Employees = () => {
                 )}
 
                 {customItems.map((item) => (
-                  <div key={item.id} className="border rounded-lg p-3 space-y-3 bg-muted/30">
+                  <div key={item.id} className="border rounded-lg p-3 space-y-3 bg-foreground/[0.04]">
                     <div className="flex items-start gap-2">
                       <div className="flex-1 grid grid-cols-2 sm:grid-cols-4 gap-2">
                         <Input placeholder="Item name" value={item.name} onChange={(e) => updateCustomItem(item.id, { name: e.target.value })} className="text-sm" />
@@ -342,7 +342,7 @@ const Employees = () => {
         </Dialog>
 
         {/* Table */}
-        <div className="bg-card border rounded-xl overflow-hidden">
+        <div className="glass rounded-3xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -362,9 +362,9 @@ const Employees = () => {
                 {filtered.map((emp) => {
                   const itemCount = (emp.customPayItems || []).filter((i) => i.active).length;
                   return (
-                    <tr key={emp.id} className="border-b border-border/50 last:border-0 hover:bg-muted/30 transition-colors">
+                    <tr key={emp.id} className="border-b border-foreground/10 last:border-0 hover:bg-white/40 transition-colors">
                       <td className="py-3 px-4 font-medium text-foreground">{emp.name}</td>
-                      <td className="py-3 px-4 font-mono text-xs text-muted-foreground">{emp.icNumber}</td>
+                      <td className="py-3 px-4 tabular-nums text-xs text-muted-foreground">{emp.icNumber}</td>
                       <td className="py-3 px-4 text-muted-foreground">{emp.position}</td>
                       <td className="py-3 px-4">
                         {/* NOTE: custom_role_id is a display-only tag on the employee
@@ -396,8 +396,8 @@ const Employees = () => {
                           </SelectContent>
                         </Select>
                       </td>
-                      <td className="py-3 px-4 text-right font-mono text-foreground">{fmt(emp.basicSalary)}</td>
-                      <td className="py-3 px-4 text-right font-mono text-foreground">{fmt(emp.allowances)}</td>
+                      <td className="py-3 px-4 text-right tabular-nums text-foreground">{fmt(emp.basicSalary)}</td>
+                      <td className="py-3 px-4 text-right tabular-nums text-foreground">{fmt(emp.allowances)}</td>
                       <td className="py-3 px-4 text-center">
                         {itemCount > 0 ? (
                           <Badge variant="secondary" className="text-[10px]">{itemCount} item{itemCount > 1 ? "s" : ""}</Badge>

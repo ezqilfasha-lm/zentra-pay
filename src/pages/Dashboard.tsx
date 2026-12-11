@@ -1,13 +1,13 @@
 import { AppLayout } from "@/components/AppLayout";
 import { StatCard } from "@/components/StatCard";
 import { usePayrollStore } from "@/stores/payrollStore";
-import { payslipEmployeePosition } from "@/domain/payslipEmployee";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Users, DollarSign, Building2, TrendingUp, Clock, Loader2, CalendarDays, Megaphone } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Link } from "react-router-dom";
 import { format } from "date-fns";
 
 const Dashboard = () => {
@@ -88,8 +88,45 @@ const Dashboard = () => {
     0
   );
 
-  const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
-  const monthNames = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const amount = (n: number) => n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const periodLabel = `${monthNames[lastMonth]} ${lastMonthYear}`;
+
+  const sum = (pick: (p: (typeof latestPayslips)[number]) => number) => latestPayslips.reduce((s, p) => s + pick(p), 0);
+  const remittance = [
+    { scheme: "EPF", employee: sum((p) => p.deductions.epfEmployee), employer: sum((p) => p.employerContributions.epfEmployer) },
+    { scheme: "SOCSO", employee: sum((p) => p.deductions.socsoEmployee), employer: sum((p) => p.employerContributions.socsoEmployer) },
+    { scheme: "EIS", employee: sum((p) => p.deductions.eisEmployee), employer: sum((p) => p.employerContributions.eisEmployer) },
+    { scheme: "Lindung 24 Jam", employee: sum((p) => p.deductions.skbbkEmployee ?? 0), employer: 0 },
+    { scheme: "PCB (estimate)", employee: sum((p) => p.deductions.pcb), employer: 0 },
+  ];
+  const remittanceEmployee = remittance.reduce((s, r) => s + r.employee, 0);
+  const remittanceEmployer = remittance.reduce((s, r) => s + r.employer, 0);
+
+  const isFinalized = latestRun?.status === "FINALIZED";
+  type StepState = "done" | "current" | "todo";
+  const cycleSteps: { label: string; note: string; state: StepState }[] = latestRun
+    ? [
+        { label: "Run created", note: "Done", state: "done" },
+        { label: "Review", note: isFinalized ? "Done" : "You are here", state: isFinalized ? "done" : "current" },
+        { label: "Finalize", note: isFinalized ? "Done" : "Next", state: isFinalized ? "done" : "todo" },
+        { label: "Send payslips", note: isFinalized ? "Ready to send" : "After finalizing", state: isFinalized ? "current" : "todo" },
+      ]
+    : [
+        { label: "Run payroll", note: "Start here", state: "current" },
+        { label: "Review", note: "Next", state: "todo" },
+        { label: "Finalize", note: "Later", state: "todo" },
+        { label: "Send payslips", note: "After finalizing", state: "todo" },
+      ];
+  const stepBar: Record<StepState, string> = { done: "bg-mint", current: "bg-white", todo: "bg-white/20" };
+  const stepNote: Record<StepState, string> = { done: "text-mint", current: "text-white", todo: "text-[#AEB9CC]" };
+
+  const nextAction = !latestRun
+    ? { label: "Go to payroll", to: "/payroll" }
+    : isFinalized
+      ? { label: "Send payslips", to: `/payslips?run=${latestRun.id}` }
+      : { label: "Review and finalize", to: "/payroll" };
 
   if (loading && !initialized) {
     return (
@@ -102,194 +139,145 @@ const Dashboard = () => {
   }
 
   return (
-    <AppLayout title="Dashboard">
-      <div className="space-y-8 animate-fade-in">
-        {/* Welcome */}
-        <div>
-          <h2 className="text-2xl font-bold text-foreground">Welcome back, {profileName} 👋</h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            {canSee("payroll")
-              ? `Payroll overview for ${monthNames[lastMonth]} ${lastMonthYear}`
-              : `Dashboard overview`}
-          </p>
-        </div>
-
-        {/* Stats Grid - only show payroll stats if user has access */}
+    <AppLayout
+      eyebrow={`Welcome back, ${profileName}`}
+      title={canSee("payroll") ? `${periodLabel} payroll` : companyDisplayName || "Dashboard"}
+    >
+      <div className="space-y-6 animate-fade-in">
         {canSee("payroll") && (
+          <section className="glass-dark rounded-[28px] px-6 py-7 md:px-9 flex flex-wrap items-end justify-between gap-8">
+            <div className="space-y-2">
+              <p className="text-sm glass-dark-muted">
+                {latestRun ? `Net payable to ${latestPayslips.length} employees` : `No payroll run for ${periodLabel} yet`}
+              </p>
+              <p className="text-4xl md:text-[52px] font-bold leading-none tabular-nums tracking-[-0.04em]">{fmt(totalNet)}</p>
+              {latestRun && (
+                <div className="flex flex-wrap items-center gap-2.5 pt-1.5">
+                  <Badge variant={isFinalized ? "success" : "warning"}>{isFinalized ? "Finalized" : "Draft"}</Badge>
+                  <span className="text-[13px] glass-dark-muted">
+                    {isFinalized ? "Locked. Payslips can be emailed." : "Not finalized yet. Payslips cannot be sent until it is."}
+                  </span>
+                </div>
+              )}
+            </div>
+            <div className="flex max-w-[500px] flex-[1_1_380px] flex-col gap-4">
+              <ol className="grid grid-cols-4 gap-2.5">
+                {cycleSteps.map((step) => (
+                  <li key={step.label} className="space-y-2">
+                    <div className={`h-[5px] rounded-full ${stepBar[step.state]}`} />
+                    <div>
+                      <p className={`text-[13px] font-semibold ${step.state === "todo" ? "glass-dark-muted" : "text-white"}`}>{step.label}</p>
+                      <p className={`text-xs ${stepNote[step.state]}`}>{step.note}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              <Button asChild variant="mint" className="self-start">
+                <Link to={nextAction.to}>{nextAction.label}</Link>
+              </Button>
+            </div>
+          </section>
+        )}
+
+        {(canSee("payroll") || canSee("employees")) && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {canSee("employees") && (
-              <StatCard title="Active Employees" value={activeEmployees.length.toString()} subtitle={`${employees.length} total registered`} icon={Users} />
+              <StatCard title="Active employees" value={activeEmployees.length.toString()} subtitle={`${employees.length} registered`} />
             )}
-            <StatCard title="Total Gross Pay" value={fmt(totalGross)} subtitle={`${monthNames[lastMonth]} ${lastMonthYear}`} icon={DollarSign} />
-            <StatCard title="Net Payable" value={fmt(totalNet)} subtitle="After deductions" icon={TrendingUp} />
-            <StatCard title="Employer Cost" value={fmt(totalEmployerCost)} subtitle="EPF + SOCSO + EIS" icon={Building2} />
+            {canSee("payroll") && (
+              <>
+                <StatCard title="Gross pay" value={fmt(totalGross)} subtitle="Salary and allowances" />
+                <StatCard title="Employee deductions" value={fmt(totalDeductions)} subtitle="Withheld from pay" />
+                <StatCard title="Employer contributions" value={fmt(totalEmployerCost)} subtitle="EPF + SOCSO + EIS" />
+              </>
+            )}
           </div>
         )}
 
-        {/* Employee count if user can see employees but not payroll */}
-        {!canSee("payroll") && canSee("employees") && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatCard title="Active Employees" value={activeEmployees.length.toString()} subtitle={`${employees.length} total registered`} icon={Users} />
-          </div>
-        )}
-
-        {/* Payroll Run Summary - only for payroll access */}
-        {canSee("payroll") && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 bg-card border rounded-xl p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="font-semibold text-foreground">Payroll Summary</h3>
-                <Badge variant={latestRun?.status === "FINALIZED" ? "default" : "secondary"}>
-                  {latestRun?.status || "N/A"}
-                </Badge>
+        <div className="flex flex-wrap items-start gap-4">
+          {canSee("payslips") && canSee("payroll") && (
+            <section className="glass min-w-0 flex-[2_1_520px] overflow-hidden rounded-3xl">
+              <div className="px-6 pt-5 pb-2.5">
+                <h2 className="text-lg font-semibold tracking-[-0.02em]">What to remit for {monthNames[lastMonth]}</h2>
+                <p className="text-[13px] text-muted-foreground">Statutory amounts by scheme</p>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="w-full min-w-[520px] text-sm">
                   <thead>
                     <tr className="table-header">
-                      <th className="text-left py-3 px-4 rounded-l-lg">Employee</th>
-                      <th className="text-left py-3 px-4">Position</th>
-                      <th className="text-right py-3 px-4">Gross</th>
-                      <th className="text-right py-3 px-4">Deductions</th>
-                      <th className="text-right py-3 px-4 rounded-r-lg">Net Pay</th>
+                      <th scope="col" className="py-3 px-6 text-left">Scheme</th>
+                      <th scope="col" className="py-3 px-6 text-right">Employee</th>
+                      <th scope="col" className="py-3 px-6 text-right">Employer</th>
+                      <th scope="col" className="py-3 px-6 text-right">Total</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {latestPayslips.map((ps) => (
-                      <tr key={ps.id} className="border-b border-border/50 last:border-0 hover:bg-muted/30 transition-colors">
-                        <td className="py-3 px-4 font-medium text-foreground">{ps.employee?.name}</td>
-                        <td className="py-3 px-4 text-muted-foreground">{payslipEmployeePosition(ps)}</td>
-                        <td className="py-3 px-4 text-right font-mono text-foreground">{fmt(ps.grossPay)}</td>
-                        <td className="py-3 px-4 text-right font-mono text-destructive">{fmt(ps.totalDeductions)}</td>
-                        <td className="py-3 px-4 text-right font-mono font-semibold text-foreground">{fmt(ps.netPay)}</td>
+                    {remittance.map((row) => (
+                      <tr key={row.scheme} className="border-b border-foreground/10">
+                        <th scope="row" className="py-3 px-6 text-left font-medium">{row.scheme}</th>
+                        <td className="py-3 px-6 text-right tabular-nums">{amount(row.employee)}</td>
+                        <td className={`py-3 px-6 text-right tabular-nums ${row.employer === 0 ? "text-muted-foreground" : ""}`}>{amount(row.employer)}</td>
+                        <td className="py-3 px-6 text-right tabular-nums">{amount(row.employee + row.employer)}</td>
                       </tr>
                     ))}
-                    {latestPayslips.length === 0 && (
-                      <tr><td colSpan={5} className="py-8 text-center text-muted-foreground">No payroll data yet. Add employees and run payroll to see results here.</td></tr>
-                    )}
                   </tbody>
-                  {latestPayslips.length > 0 && (
-                    <tfoot>
-                      <tr className="bg-muted/50">
-                        <td colSpan={2} className="py-3 px-4 font-semibold text-foreground rounded-l-lg">Total</td>
-                        <td className="py-3 px-4 text-right font-mono font-semibold text-foreground">{fmt(totalGross)}</td>
-                        <td className="py-3 px-4 text-right font-mono font-semibold text-destructive">{fmt(totalDeductions)}</td>
-                        <td className="py-3 px-4 text-right font-mono font-bold text-foreground rounded-r-lg">{fmt(totalNet)}</td>
-                      </tr>
-                    </tfoot>
-                  )}
+                  <tfoot>
+                    <tr className="bg-foreground/[0.04] font-semibold">
+                      <th scope="row" className="py-3 px-6 text-left">Total (RM)</th>
+                      <td className="py-3 px-6 text-right tabular-nums">{amount(remittanceEmployee)}</td>
+                      <td className="py-3 px-6 text-right tabular-nums">{amount(remittanceEmployer)}</td>
+                      <td className="py-3 px-6 text-right tabular-nums">{amount(remittanceEmployee + remittanceEmployer)}</td>
+                    </tr>
+                  </tfoot>
                 </table>
               </div>
-            </div>
+            </section>
+          )}
 
-            <div className="space-y-4">
-              {canSee("payslips") && (
-                <div className="bg-card border rounded-xl p-6">
-                  <h3 className="font-semibold text-foreground mb-3">Statutory Summary</h3>
-                  <div className="space-y-3">
-                    {[
-                      { label: "EPF (Employee)", value: fmt(latestPayslips.reduce((s, p) => s + p.deductions.epfEmployee, 0)) },
-                      { label: "EPF (Employer)", value: fmt(latestPayslips.reduce((s, p) => s + p.employerContributions.epfEmployer, 0)) },
-                      { label: "SOCSO (Employee)", value: fmt(latestPayslips.reduce((s, p) => s + p.deductions.socsoEmployee, 0)) },
-                      { label: "EIS (Employee)", value: fmt(latestPayslips.reduce((s, p) => s + p.deductions.eisEmployee, 0)) },
-                      { label: "Lindung 24 Jam (Employee)", value: fmt(latestPayslips.reduce((s, p) => s + (p.deductions.skbbkEmployee ?? 0), 0)) },
-                      { label: "PCB / Tax (est.)", value: fmt(latestPayslips.reduce((s, p) => s + p.deductions.pcb, 0)) },
-                    ].map((item) => (
-                      <div key={item.label} className="flex justify-between items-center">
-                        <span className="text-xs text-muted-foreground">{item.label}</span>
-                        <span className="text-xs font-mono font-medium text-foreground">{item.value}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-              <div className="bg-card border rounded-xl p-6">
-                <div className="flex items-center gap-2 mb-3">
-                  <Clock className="h-4 w-4 text-muted-foreground" />
-                  <h3 className="font-semibold text-foreground">Payroll Runs</h3>
-                </div>
-                <div className="space-y-2">
-                  {payrollRuns.length === 0 && (
-                    <p className="text-xs text-muted-foreground">No payroll runs yet</p>
-                  )}
-                  {payrollRuns.slice(-3).reverse().map((r) => (
-                    <div key={r.id} className="flex justify-between items-center py-1.5">
-                      <span className="text-xs text-muted-foreground">{monthNames[r.month]} {r.year}</span>
-                      <Badge variant={r.status === "FINALIZED" ? "default" : "outline"} className="text-[10px]">
-                        {r.status}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
+          {(canSee("attendance") || canSee("leave") || canSee("announcements")) && (
+            <section className="glass min-w-0 flex-[1_1_280px] rounded-3xl p-6">
+              <h2 className="mb-1.5 text-lg font-semibold tracking-[-0.02em]">Today</h2>
+              <div className="divide-y divide-foreground/10">
+                {canSee("leave") && (
+                  <Link to="/leave" className="flex min-h-[60px] items-center justify-between gap-3">
+                    <span>
+                      <span className="block text-sm font-semibold">Leave requests</span>
+                      <span className="block text-xs text-muted-foreground">Awaiting approval</span>
+                    </span>
+                    <span className="text-[22px] font-semibold tabular-nums">{pendingLeaves}</span>
+                  </Link>
+                )}
+                {canSee("attendance") && (
+                  <Link to="/attendance" className="flex min-h-[60px] items-center justify-between gap-3">
+                    <span>
+                      <span className="block text-sm font-semibold">Clocked in</span>
+                      <span className="block text-xs text-muted-foreground">Of {activeEmployees.length} active employees</span>
+                    </span>
+                    <span className="text-[22px] font-semibold tabular-nums">{todayAttendance}</span>
+                  </Link>
+                )}
+                {canSee("announcements") && (
+                  <Link to="/announcements" className="flex min-h-[60px] flex-col justify-center gap-0.5">
+                    {announcements.length === 0 ? (
+                      <span className="text-sm text-muted-foreground">No announcements</span>
+                    ) : (
+                      <>
+                        <span className="text-xs text-muted-foreground">
+                          Latest announcement · {format(new Date(announcements[0].created_at), "d MMM yyyy")}
+                        </span>
+                        <span className="text-sm font-semibold">{announcements[0].title}</span>
+                      </>
+                    )}
+                  </Link>
+                )}
               </div>
-            </div>
-          </div>
-        )}
-
-        {/* HR Quick Widgets - conditionally rendered */}
-        {(canSee("attendance") || canSee("leave") || canSee("announcements")) && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {canSee("attendance") && (
-              <Card>
-                <CardContent className="pt-6">
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="p-2 rounded-lg bg-primary/10">
-                      <Clock className="h-5 w-5 text-primary" />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-foreground text-sm">Today's Attendance</h3>
-                      <p className="text-2xl font-bold text-foreground">{todayAttendance}</p>
-                    </div>
-                  </div>
-                  <p className="text-xs text-muted-foreground">Employees clocked in today</p>
-                </CardContent>
-              </Card>
-            )}
-
-            {canSee("leave") && (
-              <Card>
-                <CardContent className="pt-6">
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="p-2 rounded-lg bg-warning/10">
-                      <CalendarDays className="h-5 w-5 text-warning" />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-foreground text-sm">Pending Leave</h3>
-                      <p className="text-2xl font-bold text-foreground">{pendingLeaves}</p>
-                    </div>
-                  </div>
-                  <p className="text-xs text-muted-foreground">Requests awaiting approval</p>
-                </CardContent>
-              </Card>
-            )}
-
-            {canSee("announcements") && (
-              <Card>
-                <CardContent className="pt-6">
-                  <div className="flex items-center gap-2 mb-3">
-                    <Megaphone className="h-4 w-4 text-muted-foreground" />
-                    <h3 className="font-semibold text-foreground text-sm">Recent Announcements</h3>
-                  </div>
-                  {announcements.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">No announcements</p>
-                  ) : (
-                    <div className="space-y-2">
-                      {announcements.map((a) => (
-                        <div key={a.id} className="border-l-2 border-primary pl-3 py-1">
-                          <p className="text-xs font-medium text-foreground">{a.title}</p>
-                          <p className="text-[10px] text-muted-foreground">{format(new Date(a.created_at), "dd MMM yyyy")}</p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            )}
-          </div>
-        )}
+            </section>
+          )}
+        </div>
       </div>
     </AppLayout>
   );
 };
+
 
 export default Dashboard;

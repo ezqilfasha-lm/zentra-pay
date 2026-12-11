@@ -143,7 +143,7 @@ export function PayrollAIChat() {
 
       {/* Chat panel */}
       {open && (
-        <div className="fixed bottom-24 right-6 z-50 flex w-[380px] max-h-[520px] flex-col rounded-2xl border bg-card shadow-2xl overflow-hidden animate-in slide-in-from-bottom-4 fade-in duration-200">
+        <div className="fixed bottom-24 right-6 z-50 flex w-[380px] max-h-[520px] flex-col rounded-3xl glass-strong overflow-hidden animate-in slide-in-from-bottom-4 fade-in duration-200">
           {/* Header */}
           <div className="flex items-center gap-3 border-b bg-primary px-4 py-3">
             <Bot className="h-5 w-5 text-primary-foreground" />
@@ -166,7 +166,7 @@ export function PayrollAIChat() {
                     <button
                       key={s}
                       onClick={() => send(s)}
-                      className="rounded-lg border bg-muted/50 px-3 py-1.5 text-xs text-foreground hover:bg-muted transition-colors text-left"
+                      className="rounded-lg border bg-foreground/[0.04] px-3 py-1.5 text-xs text-foreground hover:bg-muted transition-colors text-left"
                     >
                       {s}
                     </button>
@@ -208,7 +208,7 @@ export function PayrollAIChat() {
           {/* Input */}
           <form
             onSubmit={(e) => { e.preventDefault(); send(input); }}
-            className="flex items-center gap-2 border-t bg-card px-3 py-3"
+            className="flex items-center gap-2 border-t border-foreground/10 px-3 py-3"
           >
             <input
               value={input}

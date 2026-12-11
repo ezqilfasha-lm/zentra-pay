@@ -247,13 +247,13 @@ const Attendance = () => {
                 </thead>
                 <tbody>
                   {filteredLogs.map((log) => (
-                    <tr key={log.id} className="border-b border-border/50 last:border-0 hover:bg-muted/30 transition-colors">
+                    <tr key={log.id} className="border-b border-foreground/10 last:border-0 hover:bg-white/40 transition-colors">
                       <td className="py-3 px-4 font-medium text-foreground">{log.employee_name}</td>
                       <td className="py-3 px-4 text-muted-foreground">{format(new Date(log.clock_in), "hh:mm a")}</td>
                       <td className="py-3 px-4 text-muted-foreground">
                         {log.clock_out ? format(new Date(log.clock_out), "hh:mm a") : <Badge variant="outline" className="text-[10px]">Active</Badge>}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono text-foreground">
+                      <td className="py-3 px-4 text-right tabular-nums text-foreground">
                         {log.clock_out ? `${log.total_hours}h` : "—"}
                       </td>
                       <td className="py-3 px-4 text-center">

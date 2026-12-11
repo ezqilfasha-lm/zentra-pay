@@ -308,7 +308,7 @@ const Leave = () => {
                 </thead>
                 <tbody>
                   {filtered.map((r) => (
-                    <tr key={r.id} className="border-b border-border/50 last:border-0 hover:bg-muted/30 transition-colors">
+                    <tr key={r.id} className="border-b border-foreground/10 last:border-0 hover:bg-white/40 transition-colors">
                       <td className="py-3 px-4 font-medium text-foreground">{r.employee_name}</td>
                       <td className="py-3 px-4 text-muted-foreground capitalize">{r.leave_type.replace("_", " ")}</td>
                       <td className="py-3 px-4 text-muted-foreground">{format(new Date(r.start_date), "dd MMM yyyy")}</td>

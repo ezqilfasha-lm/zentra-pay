@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -6,83 +6,55 @@
 
 @layer base {
   :root {
-    --background: 210 20% 98%;
-    --foreground: 215 25% 12%;
+    --background: 218 29% 95%;
+    --foreground: 219 43% 12%;
 
     --card: 0 0% 100%;
-    --card-foreground: 215 25% 12%;
+    --card-foreground: 219 43% 12%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 215 25% 12%;
+    --popover-foreground: 219 43% 12%;
 
-    --primary: 215 80% 28%;
+    --primary: 219 43% 12%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 210 25% 93%;
-    --secondary-foreground: 215 25% 20%;
+    --secondary: 219 25% 90%;
+    --secondary-foreground: 219 43% 12%;
 
-    --muted: 210 15% 95%;
-    --muted-foreground: 215 10% 48%;
+    --muted: 219 25% 91%;
+    --muted-foreground: 219 20% 34%;
 
-    --accent: 168 65% 38%;
+    --accent: 170 85% 26%;
     --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 72% 51%;
+    --mint: 162 79% 54%;
+    --mint-foreground: 220 52% 8%;
+
+    --destructive: 6 66% 42%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 214 20% 88%;
-    --input: 214 20% 88%;
-    --ring: 215 80% 28%;
+    --border: 219 24% 86%;
+    --input: 219 20% 80%;
+    --ring: 170 85% 26%;
 
-    --radius: 0.5rem;
+    --radius: 1rem;
 
-    --success: 152 60% 40%;
+    --success: 169 87% 18%;
     --success-foreground: 0 0% 100%;
-    --warning: 38 92% 50%;
+    --warning: 35 92% 33%;
     --warning-foreground: 0 0% 100%;
-    --info: 205 85% 50%;
+    --info: 215 80% 42%;
     --info-foreground: 0 0% 100%;
 
-    --sidebar-background: 215 80% 22%;
-    --sidebar-foreground: 210 20% 90%;
-    --sidebar-primary: 168 65% 45%;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 219 25% 25%;
+    --sidebar-primary: 170 85% 26%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 215 70% 30%;
-    --sidebar-accent-foreground: 210 20% 95%;
-    --sidebar-border: 215 60% 28%;
-    --sidebar-ring: 168 65% 45%;
-    --sidebar-muted: 215 50% 35%;
-  }
-
-  .dark {
-    --background: 215 25% 8%;
-    --foreground: 210 20% 95%;
-    --card: 215 25% 11%;
-    --card-foreground: 210 20% 95%;
-    --popover: 215 25% 11%;
-    --popover-foreground: 210 20% 95%;
-    --primary: 215 75% 55%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 215 20% 18%;
-    --secondary-foreground: 210 20% 90%;
-    --muted: 215 15% 16%;
-    --muted-foreground: 215 10% 55%;
-    --accent: 168 65% 45%;
-    --accent-foreground: 0 0% 100%;
-    --destructive: 0 62% 40%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 215 15% 20%;
-    --input: 215 15% 20%;
-    --ring: 215 75% 55%;
-    --sidebar-background: 215 30% 6%;
-    --sidebar-foreground: 210 20% 85%;
-    --sidebar-primary: 168 65% 50%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 215 25% 14%;
-    --sidebar-accent-foreground: 210 20% 90%;
-    --sidebar-border: 215 20% 15%;
-    --sidebar-ring: 168 65% 50%;
-    --sidebar-muted: 215 20% 18%;
+    --sidebar-accent: 0 0% 100%;
+    --sidebar-accent-foreground: 219 43% 12%;
+    --sidebar-border: 219 24% 86%;
+    --sidebar-ring: 170 85% 26%;
+    --sidebar-muted: 219 20% 34%;
   }
 }
 
@@ -92,17 +64,74 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    background-image:
+      radial-gradient(60rem 40rem at 8% -10%, hsl(var(--mint) / 0.42), transparent 62%),
+      radial-gradient(52rem 40rem at 100% 5%, rgb(110 170 255 / 0.42), transparent 62%),
+      radial-gradient(52rem 36rem at 62% 112%, rgb(160 140 255 / 0.26), transparent 62%);
+    background-attachment: fixed;
   }
 }
 
 @layer utilities {
+  .glass {
+    background: rgb(255 255 255 / 0.58);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    backdrop-filter: blur(30px) saturate(180%);
+    border: 1px solid rgb(255 255 255 / 0.8);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.95),
+      0 24px 48px -28px hsl(var(--foreground) / 0.28),
+      0 2px 6px hsl(var(--foreground) / 0.04);
+  }
+  .glass-strong {
+    background: rgb(255 255 255 / 0.86);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    backdrop-filter: blur(30px) saturate(180%);
+    border: 1px solid rgb(255 255 255 / 0.9);
+    box-shadow: 0 32px 64px -24px hsl(var(--foreground) / 0.4);
+  }
+  .glass-dark {
+    background:
+      radial-gradient(30rem 16rem at 92% -30%, hsl(var(--mint) / 0.38), transparent 65%),
+      radial-gradient(26rem 14rem at 0% 130%, rgb(110 170 255 / 0.28), transparent 65%),
+      rgb(13 20 34 / 0.92);
+    -webkit-backdrop-filter: blur(30px);
+    backdrop-filter: blur(30px);
+    border: 1px solid rgb(255 255 255 / 0.14);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.18),
+      0 28px 56px -28px rgb(13 20 34 / 0.6);
+    color: #fff;
+  }
+  .glass-on-dark {
+    background: rgb(255 255 255 / 0.09);
+    -webkit-backdrop-filter: blur(40px) saturate(180%);
+    backdrop-filter: blur(40px) saturate(180%);
+    border: 1px solid rgb(255 255 255 / 0.2);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.32),
+      0 40px 80px -40px rgb(0 0 0 / 0.7);
+  }
+  .login-backdrop {
+    background:
+      radial-gradient(48rem 36rem at 8% 0%, hsl(var(--mint) / 0.4), transparent 62%),
+      radial-gradient(46rem 38rem at 100% 100%, rgb(96 150 255 / 0.42), transparent 62%),
+      radial-gradient(40rem 30rem at 70% 0%, rgb(150 120 255 / 0.26), transparent 62%),
+      #0a1120;
+  }
+  .glass-dark-muted {
+    color: #c5cedd;
+  }
   .payslip-header {
     @apply bg-primary text-primary-foreground;
   }
   .stat-card {
-    @apply bg-card border border-border rounded-xl p-6 shadow-sm hover:shadow-md transition-shadow;
+    @apply glass rounded-[22px] p-5;
   }
   .table-header {
-    @apply bg-muted text-muted-foreground text-xs font-semibold uppercase tracking-wider;
+    @apply text-muted-foreground text-xs font-semibold;
+  }
+  .table-header th {
+    @apply border-b border-foreground/10;
   }
 }

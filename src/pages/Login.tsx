@@ -4,7 +4,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import zentraPayLogo from "@/assets/zentrapay-logo.png";
@@ -14,6 +13,11 @@ interface Company {
   id: string;
   name: string;
 }
+
+const monthlySteps = ["Run payroll", "Review", "Finalize", "Send payslips"];
+
+const darkFieldClass =
+  "h-[50px] rounded-[14px] border-white/20 bg-white/[0.08] text-[15px] text-white placeholder:text-[#AEB9CC] focus-visible:ring-mint focus-visible:ring-offset-0 focus:ring-mint focus:ring-offset-0";
 
 export default function Login() {
   const [loading, setLoading] = useState(false);
@@ -46,7 +50,7 @@ export default function Login() {
     const password = formData.get("password") as string;
 
     const { data: authData, error } = await supabase.auth.signInWithPassword({ email, password });
-    
+
     if (error) {
       setLoading(false);
       toast({ title: "Login failed", description: error.message, variant: "destructive" });
@@ -88,46 +92,68 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <img src={zentraPayLogo} alt="ZentraPay" className="mx-auto mb-3 h-14 w-14 rounded-xl object-cover" />
-          <CardTitle className="text-2xl font-bold">ZentraPay</CardTitle>
-          <CardDescription>The Infrastructure Behind Every Payday</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="company">Company</Label>
-              <Select value={selectedCompanyId} onValueChange={setSelectedCompanyId}>
-                <SelectTrigger id="company" className="w-full">
-                  <Building2 className="h-4 w-4 mr-2 text-muted-foreground" />
-                  <SelectValue placeholder={loadingCompanies ? "Loading companies..." : "Select your company"} />
-                </SelectTrigger>
-                <SelectContent>
-                  {companies.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="login-email">Email</Label>
-              <Input id="login-email" name="email" type="email" required placeholder="you@company.com" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="login-password">Password</Label>
-              <Input id="login-password" name="password" type="password" required placeholder="••••••••" />
-            </div>
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? "Signing in..." : "Sign In"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-      <p className="mt-6 text-xs text-muted-foreground">
-        Developed by <span className="font-semibold text-foreground/70">Fashatron Solutions</span>
-      </p>
+    <div className="login-backdrop min-h-screen text-white flex flex-wrap items-stretch gap-12 px-6 py-10 md:px-16 md:py-12">
+      <div className="flex min-w-0 flex-[1_1_520px] flex-col justify-between gap-12">
+        <div className="flex items-center gap-3">
+          <img src={zentraPayLogo} alt="" className="h-11 w-11 rounded-xl object-cover" />
+          <span className="text-xl font-bold tracking-[-0.02em]">ZentraPay</span>
+        </div>
+        <div className="max-w-[620px] space-y-5">
+          <h1 className="text-5xl md:text-[64px] font-bold leading-[1.04] tracking-[-0.04em] [text-wrap:balance]">
+            The infrastructure behind every payday.
+          </h1>
+          <p className="max-w-[540px] text-lg leading-normal text-[#C5CEDD]">
+            Payroll, attendance and leave for Malaysian employers, with EPF, SOCSO, EIS and Lindung 24 Jam worked out on
+            the current PERKESO schedule.
+          </p>
+        </div>
+        <ol className="grid max-w-[680px] grid-cols-2 gap-3 sm:grid-cols-4">
+          {monthlySteps.map((step, index) => (
+            <li key={step} className="glass-on-dark rounded-[18px] px-4 py-3.5 space-y-1">
+              <span className="block text-xs font-semibold tabular-nums text-mint">{String(index + 1).padStart(2, "0")}</span>
+              <span className="block text-sm font-medium">{step}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      <div className="flex min-w-0 flex-[1_1_420px] xl:flex-[0_1_420px] flex-col items-center justify-center gap-6">
+        <form onSubmit={handleLogin} className="glass-on-dark w-full max-w-[420px] space-y-5 rounded-[32px] px-9 py-10">
+          <div className="space-y-1.5">
+            <h2 className="text-3xl font-bold tracking-[-0.03em]">Sign in</h2>
+            <p className="text-[15px] text-[#C5CEDD]">Choose your company, then use your work email.</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="company" className="text-[13px] text-[#DCE3EE]">Company</Label>
+            <Select value={selectedCompanyId} onValueChange={setSelectedCompanyId}>
+              <SelectTrigger id="company" className={`${darkFieldClass} [&>span]:flex-1 [&>span]:text-left`}>
+                <Building2 className="h-4 w-4 mr-2 text-[#AEB9CC]" />
+                <SelectValue placeholder={loadingCompanies ? "Loading companies..." : "Select your company"} />
+              </SelectTrigger>
+              <SelectContent>
+                {companies.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="login-email" className="text-[13px] text-[#DCE3EE]">Email</Label>
+            <Input id="login-email" name="email" type="email" required placeholder="you@company.com" className={darkFieldClass} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="login-password" className="text-[13px] text-[#DCE3EE]">Password</Label>
+            <Input id="login-password" name="password" type="password" required className={darkFieldClass} />
+          </div>
+          <Button type="submit" variant="mint" className="h-[50px] w-full text-[15px]" disabled={loading}>
+            {loading ? "Signing in..." : "Sign in"}
+          </Button>
+          <p className="text-[13px] leading-normal text-[#C5CEDD]">
+            No account yet? Your company administrator creates it for you.
+          </p>
+        </form>
+        <p className="text-xs text-[#AEB9CC]">Developed by Fashatron Solutions</p>
+      </div>
     </div>
   );
 }

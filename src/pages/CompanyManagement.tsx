@@ -142,7 +142,7 @@ export default function CompanyManagement() {
     <AppLayout title="Company Management">
       <div className="space-y-8 animate-fade-in">
         {/* Companies Section */}
-        <div className="bg-card rounded-xl border p-6">
+        <div className="glass rounded-3xl p-6">
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-3">
               <Building2 className="h-5 w-5 text-primary" />
@@ -197,7 +197,7 @@ export default function CompanyManagement() {
             <div className="rounded-lg border overflow-hidden">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-muted/50">
+                  <TableRow className="bg-foreground/[0.04]">
                     <TableHead className="font-semibold">Company</TableHead>
                     <TableHead className="font-semibold">Registration</TableHead>
                     <TableHead className="font-semibold">Users</TableHead>
@@ -253,7 +253,7 @@ export default function CompanyManagement() {
         </div>
 
         {/* User Assignment Section */}
-        <div className="bg-card rounded-xl border p-6">
+        <div className="glass rounded-3xl p-6">
           <div className="flex items-center gap-3 mb-6">
             <Users className="h-5 w-5 text-primary" />
             <div>
@@ -296,7 +296,7 @@ export default function CompanyManagement() {
             <div className="rounded-lg border overflow-hidden">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-muted/50">
+                  <TableRow className="bg-foreground/[0.04]">
                     <TableHead className="font-semibold">User</TableHead>
                     <TableHead className="font-semibold">Role</TableHead>
                     <TableHead className="font-semibold">Company</TableHead>

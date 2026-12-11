@@ -4,7 +4,7 @@ import { AppLayout } from "@/components/AppLayout";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Download, Eye, ArrowLeft, Share2, Copy, Check, Mail, Send, Loader2, Lock } from "lucide-react";
+import { Download, Eye, ArrowLeft, Share2, Copy, Check, Mail, Send, Loader2, Lock, Square } from "lucide-react";
 import { PayslipDocument } from "@/components/PayslipDocument";
 import type { Payslip } from "@/domain/types";
 import { sortRunsNewestFirst } from "@/domain/payrollRunOrder";
@@ -38,7 +38,9 @@ const Payslips = () => {
   const [shareUrl, setShareUrl] = useState<string | undefined>(undefined);
   const [emailDialogOpen, setEmailDialogOpen] = useState(false);
   const [emailAddress, setEmailAddress] = useState("");
-  const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const [emailStage, setEmailStage] = useState<"idle" | "preparing" | "stopping" | "sending">("idle");
+  const emailStopRequested = useRef(false);
+  const emailRequestStarted = useRef(false);
   const [companyName, setCompanyName] = useState("");
   const [companyRegistration, setCompanyRegistration] = useState("");
   const [companyAddress, setCompanyAddress] = useState("");
@@ -196,10 +198,19 @@ const Payslips = () => {
 
   const sendPayslipEmail = useCallback(async () => {
     if (!selectedPayslip || !emailAddress) return;
-    setIsSendingEmail(true);
+    emailStopRequested.current = false;
+    emailRequestStarted.current = false;
+    setEmailStage("preparing");
     toast.loading("Sending payslip email...");
     try {
       const pdfUrl = await ensureSignedUrl();
+      if (emailStopRequested.current) {
+        toast.dismiss();
+        toast.info("Email stopped. Nothing was sent.");
+        return;
+      }
+      emailRequestStarted.current = true;
+      setEmailStage("sending");
       const { data, error } = await supabase.functions.invoke("send-payslip-email", {
         body: {
           employeeName: selectedPayslip.employee?.name,
@@ -221,9 +232,15 @@ const Payslips = () => {
       toast.error("Failed to send email. Check your Resend API key.");
       console.error(err);
     } finally {
-      setIsSendingEmail(false);
+      setEmailStage("idle");
     }
   }, [selectedPayslip, emailAddress, companyName, run, ensureSignedUrl]);
+
+  const stopPayslipEmail = () => {
+    if (emailRequestStarted.current) return;
+    emailStopRequested.current = true;
+    setEmailStage("stopping");
+  };
 
   const handleFinalize = async () => {
     if (await finalizePayrollRun(selectedRun)) toast.success("Payroll finalized. Payslips are now locked.");
@@ -317,10 +334,17 @@ const Payslips = () => {
               </div>
             </div>
             <DialogFooter>
-              <Button variant="ghost" onClick={() => setEmailDialogOpen(false)}>Cancel</Button>
-              <Button onClick={sendPayslipEmail} disabled={!emailAddress || isSendingEmail}>
+              {emailStage === "idle" ? (
+                <Button variant="ghost" onClick={() => setEmailDialogOpen(false)}>Cancel</Button>
+              ) : (
+                <Button variant="destructive" onClick={stopPayslipEmail} disabled={emailStage !== "preparing"}>
+                  <Square className="h-4 w-4 mr-2" />
+                  {emailStage === "stopping" ? "Stopping..." : "Stop"}
+                </Button>
+              )}
+              <Button onClick={sendPayslipEmail} disabled={!emailAddress || emailStage !== "idle"}>
                 <Send className="h-4 w-4 mr-2" />
-                {isSendingEmail ? "Sending..." : "Send Email"}
+                {emailStage === "idle" ? "Send Email" : emailStage === "sending" ? "Sending..." : "Preparing..."}
               </Button>
             </DialogFooter>
           </DialogContent>

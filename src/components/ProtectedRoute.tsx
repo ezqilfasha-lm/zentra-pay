@@ -15,7 +15,7 @@ export function ProtectedRoute({ children, allowedRoles, requiredModule }: Prote
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-background">
+      <div className="flex items-center justify-center min-h-screen">
         <div className="flex flex-col items-center gap-3">
           <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
           <p className="text-sm text-muted-foreground">Loading...</p>
@@ -31,7 +31,7 @@ export function ProtectedRoute({ children, allowedRoles, requiredModule }: Prote
   // Role-based check (super_admin bypasses all)
   if (allowedRoles && role && role !== "super_admin" && !allowedRoles.includes(role)) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-background">
+      <div className="flex items-center justify-center min-h-screen">
         <div className="text-center space-y-4">
           <ShieldX className="h-12 w-12 text-destructive mx-auto" />
           <h1 className="text-2xl font-bold text-foreground">Access Denied</h1>
@@ -48,7 +48,7 @@ export function ProtectedRoute({ children, allowedRoles, requiredModule }: Prote
   // Module-based check (admins and super_admins bypass)
   if (requiredModule && role !== "admin" && role !== "super_admin" && !modulePermissions[requiredModule]) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-background">
+      <div className="flex items-center justify-center min-h-screen">
         <div className="text-center space-y-4">
           <ShieldX className="h-12 w-12 text-destructive mx-auto" />
           <h1 className="text-2xl font-bold text-foreground">Access Denied</h1>

@@ -187,7 +187,7 @@ export default function UserManagement() {
   return (
     <AppLayout title="User Management">
       <div className="space-y-6">
-        <div className="bg-card rounded-xl border p-6">
+        <div className="glass rounded-3xl p-6">
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-3">
               <ShieldCheck className="h-5 w-5 text-primary" />
@@ -222,7 +222,7 @@ export default function UserManagement() {
             <div className="rounded-lg border overflow-hidden">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-muted/50">
+                  <TableRow className="bg-foreground/[0.04]">
                     <TableHead className="font-semibold">User</TableHead>
                     <TableHead className="font-semibold">Role</TableHead>
                     {isSuperAdmin && <TableHead className="font-semibold">Company</TableHead>}

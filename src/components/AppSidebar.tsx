@@ -30,6 +30,8 @@ const allItems = [
   { title: "Settings", url: "/settings", icon: Settings, module: "settings" as const },
 ];
 
+const menuButtonClass = "h-11 rounded-[14px] p-0";
+
 export function AppSidebar() {
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
@@ -55,14 +57,14 @@ export function AppSidebar() {
   };
 
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader className="px-4 py-5">
+    <Sidebar variant="floating" collapsible="icon">
+      <SidebarHeader className="px-4 pt-5 pb-3">
         <div className="flex items-center gap-3">
-          <img src={zentraPayLogo} alt="ZentraPay" className="h-9 w-9 rounded-lg object-cover" />
+          <img src={zentraPayLogo} alt="ZentraPay" className="h-9 w-9 rounded-[10px] object-cover" />
           {!collapsed && (
             <div className="flex flex-col">
-              <span className="text-sm font-bold text-sidebar-foreground tracking-tight">ZentraPay</span>
-              <span className="text-[10px] text-sidebar-foreground/50 uppercase tracking-widest">
+              <span className="text-[17px] font-bold text-foreground tracking-[-0.02em]">ZentraPay</span>
+              <span className="text-[11px] text-muted-foreground">
                 By Fashatron Solutions
               </span>
             </div>
@@ -72,7 +74,7 @@ export function AppSidebar() {
         {!collapsed && isSuperAdmin && companies.length > 0 && (
           <div className="mt-3">
             <Select value={activeCompanyId || ""} onValueChange={handleCompanySwitch}>
-              <SelectTrigger className="h-8 text-xs bg-sidebar-accent/50 border-sidebar-border">
+              <SelectTrigger className="h-9 text-xs">
                 <SelectValue placeholder="Select company" />
               </SelectTrigger>
               <SelectContent>
@@ -89,7 +91,7 @@ export function AppSidebar() {
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel className="text-sidebar-foreground/40 text-[10px] uppercase tracking-[0.15em]">
+          <SidebarGroupLabel className="text-muted-foreground text-xs font-semibold">
             {!collapsed && "Main Menu"}
           </SidebarGroupLabel>
           <SidebarGroupContent>
@@ -98,12 +100,12 @@ export function AppSidebar() {
                 const active = item.url === "/" ? currentPath === "/" : currentPath.startsWith(item.url);
                 return (
                   <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton asChild isActive={active}>
+                    <SidebarMenuButton asChild isActive={active} className={menuButtonClass}>
                       <NavLink
                         to={item.url}
                         end={item.url === "/"}
-                        className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent"
-                        activeClassName="bg-sidebar-accent text-sidebar-foreground font-medium"
+                        className="flex h-11 items-center gap-3 rounded-[14px] px-3.5 text-sm font-medium transition-colors text-sidebar-foreground hover:bg-white/50"
+                        activeClassName="bg-white/90 text-foreground font-semibold shadow-[0_6px_16px_-8px_hsl(var(--foreground)/0.3),inset_0_1px_0_#fff] [&>svg]:text-accent"
                       >
                         <item.icon className="h-4 w-4 shrink-0" />
                         {!collapsed && <span>{item.title}</span>}
@@ -118,18 +120,18 @@ export function AppSidebar() {
 
         {isSuperAdmin && (
           <SidebarGroup>
-            <SidebarGroupLabel className="text-sidebar-foreground/40 text-[10px] uppercase tracking-[0.15em]">
+            <SidebarGroupLabel className="text-muted-foreground text-xs font-semibold">
               {!collapsed && "Admin"}
             </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
                 {isSuperAdmin && (
                   <SidebarMenuItem>
-                    <SidebarMenuButton asChild isActive={currentPath === "/companies"}>
+                    <SidebarMenuButton asChild isActive={currentPath === "/companies"} className={menuButtonClass}>
                       <NavLink
                         to="/companies"
-                        className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent"
-                        activeClassName="bg-sidebar-accent text-sidebar-foreground font-medium"
+                        className="flex h-11 items-center gap-3 rounded-[14px] px-3.5 text-sm font-medium transition-colors text-sidebar-foreground hover:bg-white/50"
+                        activeClassName="bg-white/90 text-foreground font-semibold shadow-[0_6px_16px_-8px_hsl(var(--foreground)/0.3),inset_0_1px_0_#fff] [&>svg]:text-accent"
                       >
                         <Building2 className="h-4 w-4 shrink-0" />
                         {!collapsed && <span>Companies</span>}
@@ -138,11 +140,11 @@ export function AppSidebar() {
                   </SidebarMenuItem>
                 )}
                 <SidebarMenuItem>
-                  <SidebarMenuButton asChild isActive={currentPath === "/user-management"}>
+                  <SidebarMenuButton asChild isActive={currentPath === "/user-management"} className={menuButtonClass}>
                     <NavLink
                       to="/user-management"
-                      className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent"
-                      activeClassName="bg-sidebar-accent text-sidebar-foreground font-medium"
+                      className="flex h-11 items-center gap-3 rounded-[14px] px-3.5 text-sm font-medium transition-colors text-sidebar-foreground hover:bg-white/50"
+                      activeClassName="bg-white/90 text-foreground font-semibold shadow-[0_6px_16px_-8px_hsl(var(--foreground)/0.3),inset_0_1px_0_#fff] [&>svg]:text-accent"
                     >
                       <ShieldCheck className="h-4 w-4 shrink-0" />
                       {!collapsed && <span>User Management</span>}
@@ -155,19 +157,19 @@ export function AppSidebar() {
         )}
       </SidebarContent>
 
-      <SidebarFooter className="px-4 py-4">
+      <SidebarFooter className="p-3">
         {!collapsed && (
           <div className="space-y-2">
-            <div className="rounded-lg bg-sidebar-accent/50 px-3 py-2.5">
-              <p className="text-[10px] text-sidebar-foreground/40 uppercase tracking-wider">Logged in as</p>
-              <p className="text-xs font-medium text-sidebar-foreground mt-0.5 truncate">{user?.email}</p>
-              <p className="text-[10px] text-sidebar-foreground/50 capitalize">
+            <div className="rounded-[18px] border border-white/80 bg-white/60 px-3.5 py-3">
+              <p className="text-[11px] text-muted-foreground">Logged in as</p>
+              <p className="text-[13px] font-semibold text-foreground mt-0.5 truncate">{user?.email}</p>
+              <p className="text-xs text-muted-foreground capitalize">
                 {role === "super_admin" ? "Super Admin" : role}
               </p>
             </div>
             <button
               onClick={signOut}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
+              className="flex h-10 w-full items-center gap-2 rounded-[14px] px-3.5 text-[13px] font-medium text-accent hover:bg-white/50 transition-colors"
             >
               <LogOut className="h-3.5 w-3.5" />
               Sign Out

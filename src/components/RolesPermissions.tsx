@@ -165,7 +165,7 @@ export function RolesPermissions() {
   if (!canManage) return null;
 
   return (
-    <div className="bg-card border rounded-xl p-6">
+    <div className="glass rounded-3xl p-6">
       <div className="flex items-center justify-between mb-4">
         <div>
           <h3 className="font-semibold text-foreground flex items-center gap-2">
@@ -195,7 +195,7 @@ export function RolesPermissions() {
           {roles.map((r) => (
             <div
               key={r.id}
-              className="flex items-center justify-between border rounded-lg px-4 py-3 hover:bg-muted/30 transition-colors"
+              className="flex items-center justify-between border rounded-lg px-4 py-3 hover:bg-white/40 transition-colors"
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">

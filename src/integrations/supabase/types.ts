@@ -146,6 +146,7 @@ export type Database = {
           id: string
           name: string
           registration_number: string
+          settings: Json
         }
         Insert: {
           address?: string
@@ -153,6 +154,7 @@ export type Database = {
           id?: string
           name: string
           registration_number?: string
+          settings?: Json
         }
         Update: {
           address?: string
@@ -160,6 +162,7 @@ export type Database = {
           id?: string
           name?: string
           registration_number?: string
+          settings?: Json
         }
         Relationships: []
       }
@@ -204,13 +207,16 @@ export type Database = {
           custom_pay_items: Json | null
           custom_role_id: string | null
           date_joined: string | null
+          deleted: boolean
           eis_number: string
           email: string | null
           epf_number: string
           ic_number: string
           id: string
+          is_foreign_worker: boolean
           name: string
           position: string
+          skbbk_opted_out: boolean
           socso_number: string
           status: string
           tax_number: string
@@ -225,13 +231,16 @@ export type Database = {
           custom_pay_items?: Json | null
           custom_role_id?: string | null
           date_joined?: string | null
+          deleted?: boolean
           eis_number?: string
           email?: string | null
           epf_number?: string
           ic_number: string
           id?: string
+          is_foreign_worker?: boolean
           name: string
           position?: string
+          skbbk_opted_out?: boolean
           socso_number?: string
           status?: string
           tax_number?: string
@@ -246,13 +255,16 @@ export type Database = {
           custom_pay_items?: Json | null
           custom_role_id?: string | null
           date_joined?: string | null
+          deleted?: boolean
           eis_number?: string
           email?: string | null
           epf_number?: string
           ic_number?: string
           id?: string
+          is_foreign_worker?: boolean
           name?: string
           position?: string
+          skbbk_opted_out?: boolean
           socso_number?: string
           status?: string
           tax_number?: string
@@ -533,6 +545,10 @@ export type Database = {
     }
     Functions: {
       get_user_company_id: { Args: { _user_id: string }; Returns: string }
+      list_login_companies: {
+        Args: Record<PropertyKey, never>
+        Returns: { id: string; name: string }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Megaphone, Plus, Trash2, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
@@ -186,9 +187,18 @@ const Announcements = () => {
                       </div>
                     </div>
                     {isAdmin && (
-                      <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive h-8 w-8 p-0 shrink-0" onClick={() => handleDelete(a.id)}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      <ConfirmDialog
+                        trigger={
+                          <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive h-8 w-8 p-0 shrink-0">
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        }
+                        title="Delete Announcement"
+                        description={<>Are you sure you want to delete <strong>{a.title}</strong>? This action cannot be undone.</>}
+                        confirmLabel="Delete"
+                        destructive
+                        onConfirm={() => handleDelete(a.id)}
+                      />
                     )}
                   </div>
                 </CardContent>

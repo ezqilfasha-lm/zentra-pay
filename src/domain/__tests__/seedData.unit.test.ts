@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { generateDemoPayroll, defaultStatutoryConfig, socsoTable, demoEmployees, demoCompany, demoUser } from "@/domain/seedData";
+import { generateDemoPayroll, defaultStatutoryConfig, perkesoTable, demoEmployees, demoCompany, demoUser } from "@/domain/seedData";
 import { calculatePayroll } from "@/domain/payrollEngine";
 
 describe("seedData", () => {
@@ -58,37 +58,33 @@ describe("seedData", () => {
       expect(defaultStatutoryConfig.epfEmployerRateAbove5k).toBe(0.12);
     });
 
-    it("has valid EIS rates", () => {
-      expect(defaultStatutoryConfig.eisEmployeeRate).toBe(0.002);
-      expect(defaultStatutoryConfig.eisEmployerRate).toBe(0.002);
-      expect(defaultStatutoryConfig.eisWageCap).toBe(5000);
-    });
-
     it("has PCB enabled", () => {
       expect(defaultStatutoryConfig.pcbEnabled).toBe(true);
     });
   });
 
-  describe("socsoTable", () => {
-    it("has continuous wage bands without gaps", () => {
-      for (let i = 1; i < socsoTable.length; i++) {
-        const prev = socsoTable[i - 1];
-        const curr = socsoTable[i];
-        // Current band min should be just above previous band max
-        expect(curr.minWage).toBeGreaterThan(prev.maxWage - 0.1);
+  describe("perkesoTable", () => {
+    it("has 64 bands ending at the RM6,000 ceiling", () => {
+      expect(perkesoTable).toHaveLength(64);
+      expect(perkesoTable[0].maxWage).toBe(30);
+      expect(perkesoTable[63].maxWage).toBe(6000);
+    });
+
+    it("every contribution rises with the wage band", () => {
+      for (let i = 1; i < perkesoTable.length; i++) {
+        const prev = perkesoTable[i - 1];
+        const curr = perkesoTable[i];
+        expect(curr.maxWage).toBeGreaterThan(prev.maxWage);
+        expect(curr.socsoEmployee).toBeGreaterThan(prev.socsoEmployee);
+        expect(curr.socsoEmployer).toBeGreaterThan(prev.socsoEmployer);
+        expect(curr.skbbkEmployee).toBeGreaterThan(prev.skbbkEmployee);
+        expect(curr.eisEachSide).toBeGreaterThan(prev.eisEachSide);
       }
     });
 
-    it("all contributions are non-negative", () => {
-      for (const band of socsoTable) {
-        expect(band.employeeContribution).toBeGreaterThanOrEqual(0);
-        expect(band.employerContribution).toBeGreaterThanOrEqual(0);
-      }
-    });
-
-    it("employer contribution >= employee contribution", () => {
-      for (const band of socsoTable) {
-        expect(band.employerContribution).toBeGreaterThanOrEqual(band.employeeContribution);
+    it("SOCSO employer share exceeds the employee share in every band", () => {
+      for (const band of perkesoTable) {
+        expect(band.socsoEmployer).toBeGreaterThan(band.socsoEmployee);
       }
     });
   });
@@ -111,12 +107,12 @@ describe("seedData", () => {
     });
 
     it("payslip calculations match independent calculation", () => {
-      const { payslips } = generateDemoPayroll();
+      const { run, payslips } = generateDemoPayroll();
       for (const ps of payslips) {
         const independent = calculatePayroll(
-          { employee: ps.employee! },
+          { period: { month: run.month, year: run.year }, employee: ps.employee! },
           defaultStatutoryConfig,
-          socsoTable
+          perkesoTable
         );
         expect(ps.grossPay).toBe(independent.grossPay);
         expect(ps.netPay).toBe(independent.netPay);

@@ -7,6 +7,7 @@ describe("cn utility", () => {
   });
 
   it("handles conditional classes", () => {
+    // eslint-disable-next-line no-constant-binary-expression -- intentional: simulates a falsy conditional class
     expect(cn("base", false && "hidden", "visible")).toBe("base visible");
   });
 

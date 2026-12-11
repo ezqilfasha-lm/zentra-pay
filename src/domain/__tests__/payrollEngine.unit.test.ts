@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { calculatePayroll } from "@/domain/payrollEngine";
-import { defaultStatutoryConfig, socsoTable, demoEmployees } from "@/domain/seedData";
+import { defaultStatutoryConfig, perkesoTable, demoEmployees } from "@/domain/seedData";
 import {
   createEmployee,
   createMinWageEmployee,
@@ -9,6 +9,7 @@ import {
   createEmployeeWithCustomItems,
   createStatutoryConfig,
   resetIdCounter,
+  SKBBK_PERIOD,
 } from "@/test-utils";
 import { salaryTestCases, expectClose } from "@/test-utils/testHelpers";
 
@@ -19,7 +20,7 @@ describe("payrollEngine — calculatePayroll", () => {
   describe("earnings calculation", () => {
     it("calculates basic gross pay from salary + allowances", () => {
       const emp = createEmployee({ basicSalary: 3000, allowances: 500 });
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
       expect(result.grossPay).toBe(3500);
       expect(result.earnings.basicSalary).toBe(3000);
       expect(result.earnings.allowances).toBe(500);
@@ -27,37 +28,37 @@ describe("payrollEngine — calculatePayroll", () => {
 
     it("includes overtime in gross pay", () => {
       const emp = createEmployee({ basicSalary: 3000, allowances: 0 });
-      const result = calculatePayroll({ employee: emp, overtime: 400 }, defaultStatutoryConfig, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp, overtime: 400 }, defaultStatutoryConfig, perkesoTable);
       expect(result.grossPay).toBe(3400);
       expect(result.earnings.overtime).toBe(400);
     });
 
     it("includes bonus in gross pay", () => {
       const emp = createEmployee({ basicSalary: 2000, allowances: 0 });
-      const result = calculatePayroll({ employee: emp, bonus: 1000 }, defaultStatutoryConfig, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp, bonus: 1000 }, defaultStatutoryConfig, perkesoTable);
       expect(result.grossPay).toBe(3000);
       expect(result.earnings.bonus).toBe(1000);
     });
 
     it("includes commissions in gross pay", () => {
       const emp = createEmployee({ basicSalary: 2000, allowances: 0 });
-      const result = calculatePayroll({ employee: emp, commissions: 500 }, defaultStatutoryConfig, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp, commissions: 500 }, defaultStatutoryConfig, perkesoTable);
       expect(result.grossPay).toBe(2500);
       expect(result.earnings.commissions).toBe(500);
     });
 
     it("handles zero allowances", () => {
       const emp = createEmployee({ basicSalary: 2000, allowances: 0 });
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
       expect(result.grossPay).toBe(2000);
     });
 
     it("handles all extras combined", () => {
       const emp = createEmployee({ basicSalary: 3000, allowances: 500 });
       const result = calculatePayroll(
-        { employee: emp, overtime: 200, bonus: 1000, commissions: 300 },
+        { period: SKBBK_PERIOD, employee: emp, overtime: 200, bonus: 1000, commissions: 300 },
         defaultStatutoryConfig,
-        socsoTable
+        perkesoTable
       );
       expect(result.grossPay).toBe(5000);
     });
@@ -67,50 +68,51 @@ describe("payrollEngine — calculatePayroll", () => {
   describe("EPF calculation", () => {
     it("calculates EPF employee contribution at 11%", () => {
       const emp = createEmployee({ basicSalary: 3000, allowances: 500 });
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
-      // EPF is on basic salary: 3000 * 0.11 = 330
-      expect(result.deductions.epfEmployee).toBe(330);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
+      // EPF is on EPF wages (basic + allowances): 3500 * 0.11 = 385
+      expect(result.deductions.epfEmployee).toBe(385);
     });
 
     it("uses 13% employer rate for salary <= 5000", () => {
       const emp = createEmployee({ basicSalary: 4000, allowances: 0 });
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
       expect(result.employerContributions.epfEmployer).toBe(520); // 4000 * 0.13
     });
 
     it("uses 12% employer rate for salary > 5000", () => {
       const emp = createEmployee({ basicSalary: 6000, allowances: 0 });
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
       expect(result.employerContributions.epfEmployer).toBe(720); // 6000 * 0.12
     });
 
     it("boundary: exactly 5000 uses 13% rate", () => {
       const emp = createEmployee({ basicSalary: 5000, allowances: 0 });
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
       expect(result.employerContributions.epfEmployer).toBe(650); // 5000 * 0.13
     });
 
-    it("boundary: 5001 uses 12% rate", () => {
+    it("boundary: 5001 uses 12% rate, rounded up to the next ringgit", () => {
       const emp = createEmployee({ basicSalary: 5001, allowances: 0 });
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
-      expectClose(result.employerContributions.epfEmployer, 600.12); // 5001 * 0.12
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
+      // 5001 * 0.12 = 600.12, rounded UP to next ringgit per the EPF Third Schedule
+      expect(result.employerContributions.epfEmployer).toBe(601);
     });
   });
 
   // ─── EIS Calculation ───────────────────────────────────────────────
   describe("EIS calculation", () => {
-    it("calculates EIS at 0.2% of gross capped at 5000", () => {
+    it("uses the PERKESO band amount for the statutory gross", () => {
       const emp = createEmployee({ basicSalary: 3000, allowances: 500 });
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
-      expect(result.deductions.eisEmployee).toBe(7); // 3500 * 0.002
-      expect(result.employerContributions.eisEmployer).toBe(7);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
+      expect(result.deductions.eisEmployee).toBe(6.9);
+      expect(result.employerContributions.eisEmployer).toBe(6.9);
     });
 
-    it("caps EIS wage at 5000", () => {
+    it("caps EIS at the RM6,000 band", () => {
       const emp = createHighSalaryEmployee({ basicSalary: 10000, allowances: 0 });
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
-      expect(result.deductions.eisEmployee).toBe(10); // 5000 * 0.002
-      expect(result.employerContributions.eisEmployer).toBe(10);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
+      expect(result.deductions.eisEmployee).toBe(11.9);
+      expect(result.employerContributions.eisEmployer).toBe(11.9);
     });
   });
 
@@ -119,29 +121,30 @@ describe("payrollEngine — calculatePayroll", () => {
     it("calculates PCB when enabled", () => {
       const emp = createEmployee({ basicSalary: 5000, allowances: 0 });
       const config = createStatutoryConfig({ pcbEnabled: true });
-      const result = calculatePayroll({ employee: emp }, config, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, config, perkesoTable);
       expect(result.deductions.pcb).toBeGreaterThan(0);
     });
 
     it("skips PCB when disabled", () => {
       const emp = createEmployee({ basicSalary: 5000, allowances: 0 });
       const config = createStatutoryConfig({ pcbEnabled: false });
-      const result = calculatePayroll({ employee: emp }, config, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, config, perkesoTable);
       expect(result.deductions.pcb).toBe(0);
     });
 
     it("returns 0 PCB for low income (annual <= 5000)", () => {
       const emp = createEmployee({ basicSalary: 400, allowances: 0 }); // 400 * 12 = 4800
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
       expect(result.deductions.pcb).toBe(0);
     });
 
-    it("applies progressive tax brackets correctly", () => {
-      // Monthly 2000 => annual 24000 => first 5000 at 0%, next 15000 at 1%, next 4000 at 3%
+    it("applies progressive tax on chargeable income after reliefs", () => {
+      // Monthly 2000 => annual gross 24000. EPF employee = ceil(220) = 220 => annual 2640
+      // (under the RM4,000 cap). Chargeable = 24000 - 9000 (personal) - 2640 = 12360.
+      // Tax: first 5000 @0% = 0; next 7360 @1% = 73.60. Monthly = 73.60 / 12 ≈ 6.13.
       const emp = createEmployee({ basicSalary: 2000, allowances: 0 });
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
-      const expectedAnnualTax = 0 + 15000 * 0.01 + 4000 * 0.03; // 150 + 120 = 270
-      expectClose(result.deductions.pcb, 270 / 12, 0.01); // 22.5
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
+      expectClose(result.deductions.pcb, 73.6 / 12, 0.01);
     });
   });
 
@@ -149,18 +152,18 @@ describe("payrollEngine — calculatePayroll", () => {
   describe("SOCSO calculation", () => {
     it("finds correct SOCSO wage band", () => {
       const emp = createEmployee({ basicSalary: 2000, allowances: 0 });
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
-      // Wage 2000, band 1900.01-2000: employee 6.60, employer 22.90
-      expect(result.deductions.socsoEmployee).toBe(6.6);
-      expect(result.employerContributions.socsoEmployer).toBe(22.9);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
+      // Wage 2000, band 1900.01-2000 (PERKESO Cat 1): employee 9.75, employer 34.15
+      expect(result.deductions.socsoEmployee).toBe(9.75);
+      expect(result.employerContributions.socsoEmployer).toBe(34.15);
     });
 
     it("uses last band for wages above max in table", () => {
       const emp = createHighSalaryEmployee({ basicSalary: 50000, allowances: 0 });
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
-      // Should use last band (4000.01-5000)
-      expect(result.deductions.socsoEmployee).toBe(14.75);
-      expect(result.employerContributions.socsoEmployer).toBe(49.4);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
+      // Wages above the RM6,000 ceiling are capped at the top band (5900.01-6000)
+      expect(result.deductions.socsoEmployee).toBe(29.75);
+      expect(result.employerContributions.socsoEmployer).toBe(104.15);
     });
   });
 
@@ -170,7 +173,7 @@ describe("payrollEngine — calculatePayroll", () => {
       const emp = createEmployeeWithCustomItems([
         createCustomPayItem({ name: "Transport", amount: 200, type: "earning" }),
       ], { basicSalary: 3000, allowances: 0 });
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
       expect(result.grossPay).toBe(3200);
       expect(result.earnings.customEarnings).toHaveLength(1);
       expect(result.earnings.customEarnings![0].amount).toBe(200);
@@ -180,7 +183,7 @@ describe("payrollEngine — calculatePayroll", () => {
       const emp = createEmployeeWithCustomItems([
         createCustomPayItem({ name: "Bonus", amount: 10, frequency: "percentage", type: "earning" }),
       ], { basicSalary: 5000, allowances: 0 });
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
       expect(result.earnings.customEarnings![0].amount).toBe(500); // 10% of 5000
     });
 
@@ -188,7 +191,7 @@ describe("payrollEngine — calculatePayroll", () => {
       const emp = createEmployeeWithCustomItems([
         createCustomPayItem({ name: "Loan", amount: 300, type: "deduction" }),
       ], { basicSalary: 3000, allowances: 0 });
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
       expect(result.deductions.customDeductions).toHaveLength(1);
       expect(result.netPay).toBe(result.grossPay - result.totalDeductions);
     });
@@ -198,7 +201,7 @@ describe("payrollEngine — calculatePayroll", () => {
         createCustomPayItem({ name: "Active", amount: 100, active: true, type: "earning" }),
         createCustomPayItem({ name: "Inactive", amount: 999, active: false, type: "earning" }),
       ], { basicSalary: 3000, allowances: 0 });
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
       expect(result.grossPay).toBe(3100); // Only active item
       expect(result.earnings.customEarnings).toHaveLength(1);
     });
@@ -207,12 +210,12 @@ describe("payrollEngine — calculatePayroll", () => {
       const emp = createEmployeeWithCustomItems([
         createCustomPayItem({ name: "Stat Bonus", amount: 500, affectsStatutory: true, type: "earning" }),
       ], { basicSalary: 3000, allowances: 0 });
-      const withStatutory = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+      const withStatutory = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
 
       const emp2 = createEmployeeWithCustomItems([
         createCustomPayItem({ name: "Non-Stat Bonus", amount: 500, affectsStatutory: false, type: "earning" }),
       ], { basicSalary: 3000, allowances: 0 });
-      const withoutStatutory = calculatePayroll({ employee: emp2 }, defaultStatutoryConfig, socsoTable);
+      const withoutStatutory = calculatePayroll({ period: SKBBK_PERIOD, employee: emp2 }, defaultStatutoryConfig, perkesoTable);
 
       // Both should have same gross
       expect(withStatutory.grossPay).toBe(withoutStatutory.grossPay);
@@ -222,7 +225,7 @@ describe("payrollEngine — calculatePayroll", () => {
 
     it("returns no customEarnings/customDeductions when none exist", () => {
       const emp = createEmployee();
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
       expect(result.earnings.customEarnings).toBeUndefined();
       expect(result.deductions.customDeductions).toBeUndefined();
     });
@@ -232,14 +235,14 @@ describe("payrollEngine — calculatePayroll", () => {
   describe("net pay", () => {
     it("net pay = gross - total deductions", () => {
       const emp = createEmployee({ basicSalary: 4000, allowances: 600 });
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
       expectClose(result.netPay, result.grossPay - result.totalDeductions);
     });
 
     it("net pay is always positive for reasonable salaries", () => {
       for (const tc of salaryTestCases()) {
         const emp = createEmployee({ basicSalary: tc.salary, allowances: tc.allowances });
-        const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+        const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
         expect(result.netPay).toBeGreaterThan(0);
       }
     });
@@ -249,29 +252,31 @@ describe("payrollEngine — calculatePayroll", () => {
   describe("edge cases", () => {
     it("handles zero salary", () => {
       const emp = createEmployee({ basicSalary: 0, allowances: 0 });
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
       expect(result.grossPay).toBe(0);
       expect(result.netPay).toBe(0);
+      expect(result.deductions).toMatchObject({ epfEmployee: 0, socsoEmployee: 0, eisEmployee: 0, skbbkEmployee: 0, pcb: 0 });
+      expect(result.employerContributions).toEqual({ epfEmployer: 0, socsoEmployer: 0, eisEmployer: 0 });
     });
 
     it("handles employee with no custom items (undefined)", () => {
       const emp = createEmployee({ customPayItems: undefined });
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
       expect(result.grossPay).toBeGreaterThan(0);
     });
 
     it("handles employee with empty custom items array", () => {
       const emp = createEmployee({ customPayItems: [] });
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
       expect(result.grossPay).toBeGreaterThan(0);
     });
 
     it("handles very high salary", () => {
       const emp = createEmployee({ basicSalary: 100000, allowances: 0 });
-      const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
       expect(result.grossPay).toBe(100000);
       expect(result.netPay).toBeGreaterThan(0);
-      expect(result.deductions.eisEmployee).toBe(10); // Capped at 5000 * 0.002
+      expect(result.deductions.eisEmployee).toBe(11.9);
     });
   });
 
@@ -279,7 +284,7 @@ describe("payrollEngine — calculatePayroll", () => {
   describe("demo employees regression", () => {
     it("calculates all demo employees without errors", () => {
       for (const emp of demoEmployees) {
-        const result = calculatePayroll({ employee: emp }, defaultStatutoryConfig, socsoTable);
+        const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
         expect(result.grossPay).toBeGreaterThan(0);
         expect(result.netPay).toBeGreaterThan(0);
         expect(result.totalDeductions).toBeGreaterThan(0);
@@ -288,9 +293,9 @@ describe("payrollEngine — calculatePayroll", () => {
     });
 
     it("Dr. Siti: RM 8500 + RM 1500 = RM 10000 gross", () => {
-      const result = calculatePayroll({ employee: demoEmployees[0] }, defaultStatutoryConfig, socsoTable);
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: demoEmployees[0] }, defaultStatutoryConfig, perkesoTable);
       expect(result.grossPay).toBe(10000);
-      expect(result.deductions.epfEmployee).toBe(935); // 8500 * 0.11
+      expect(result.deductions.epfEmployee).toBe(1100); // 10000 wages (8500 + 1500) * 0.11 — EPF on basic + allowances
     });
   });
 });

@@ -1,6 +1,7 @@
 import { AppLayout } from "@/components/AppLayout";
 import { StatCard } from "@/components/StatCard";
 import { usePayrollStore } from "@/stores/payrollStore";
+import { payslipEmployeePosition } from "@/domain/payslipEmployee";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -70,7 +71,13 @@ const Dashboard = () => {
   }, [activeCompanyId, role, modulePermissions]);
 
   const activeEmployees = employees.filter((e) => e.status === "ACTIVE");
-  const latestRun = payrollRuns[payrollRuns.length - 1];
+
+  // Issue #21: the dashboard reflects LAST CALENDAR MONTH's payroll, not whatever run
+  // happened to be created most recently.
+  const prevMonthDate = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1);
+  const lastMonth = prevMonthDate.getMonth() + 1; // 1-12
+  const lastMonthYear = prevMonthDate.getFullYear();
+  const latestRun = payrollRuns.find((r) => r.month === lastMonth && r.year === lastMonthYear);
   const latestPayslips = payslips.filter((p) => p.payrollRunId === latestRun?.id);
 
   const totalGross = latestPayslips.reduce((s, p) => s + p.grossPay, 0);
@@ -102,7 +109,7 @@ const Dashboard = () => {
           <h2 className="text-2xl font-bold text-foreground">Welcome back, {profileName} 👋</h2>
           <p className="text-sm text-muted-foreground mt-1">
             {canSee("payroll")
-              ? `Payroll overview for ${monthNames[latestRun?.month || 0]} ${latestRun?.year || new Date().getFullYear()}`
+              ? `Payroll overview for ${monthNames[lastMonth]} ${lastMonthYear}`
               : `Dashboard overview`}
           </p>
         </div>
@@ -113,7 +120,7 @@ const Dashboard = () => {
             {canSee("employees") && (
               <StatCard title="Active Employees" value={activeEmployees.length.toString()} subtitle={`${employees.length} total registered`} icon={Users} />
             )}
-            <StatCard title="Total Gross Pay" value={fmt(totalGross)} subtitle="This month" icon={DollarSign} trend={{ value: "2.3% vs last month", positive: true }} />
+            <StatCard title="Total Gross Pay" value={fmt(totalGross)} subtitle={`${monthNames[lastMonth]} ${lastMonthYear}`} icon={DollarSign} />
             <StatCard title="Net Payable" value={fmt(totalNet)} subtitle="After deductions" icon={TrendingUp} />
             <StatCard title="Employer Cost" value={fmt(totalEmployerCost)} subtitle="EPF + SOCSO + EIS" icon={Building2} />
           </div>
@@ -151,7 +158,7 @@ const Dashboard = () => {
                     {latestPayslips.map((ps) => (
                       <tr key={ps.id} className="border-b border-border/50 last:border-0 hover:bg-muted/30 transition-colors">
                         <td className="py-3 px-4 font-medium text-foreground">{ps.employee?.name}</td>
-                        <td className="py-3 px-4 text-muted-foreground">{ps.employee?.position}</td>
+                        <td className="py-3 px-4 text-muted-foreground">{payslipEmployeePosition(ps)}</td>
                         <td className="py-3 px-4 text-right font-mono text-foreground">{fmt(ps.grossPay)}</td>
                         <td className="py-3 px-4 text-right font-mono text-destructive">{fmt(ps.totalDeductions)}</td>
                         <td className="py-3 px-4 text-right font-mono font-semibold text-foreground">{fmt(ps.netPay)}</td>
@@ -185,7 +192,8 @@ const Dashboard = () => {
                       { label: "EPF (Employer)", value: fmt(latestPayslips.reduce((s, p) => s + p.employerContributions.epfEmployer, 0)) },
                       { label: "SOCSO (Employee)", value: fmt(latestPayslips.reduce((s, p) => s + p.deductions.socsoEmployee, 0)) },
                       { label: "EIS (Employee)", value: fmt(latestPayslips.reduce((s, p) => s + p.deductions.eisEmployee, 0)) },
-                      { label: "PCB / Tax", value: fmt(latestPayslips.reduce((s, p) => s + p.deductions.pcb, 0)) },
+                      { label: "Lindung 24 Jam (Employee)", value: fmt(latestPayslips.reduce((s, p) => s + (p.deductions.skbbkEmployee ?? 0), 0)) },
+                      { label: "PCB / Tax (est.)", value: fmt(latestPayslips.reduce((s, p) => s + p.deductions.pcb, 0)) },
                     ].map((item) => (
                       <div key={item.label} className="flex justify-between items-center">
                         <span className="text-xs text-muted-foreground">{item.label}</span>

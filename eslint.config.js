@@ -21,6 +21,10 @@ export default tseslint.config(
       ...reactHooks.configs.recommended.rules,
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       "@typescript-eslint/no-unused-vars": "off",
+      // `any` is used liberally throughout (DB row mappers, test factories). Treat
+      // it as a warning rather than a build-breaking error so lint surfaces real
+      // problems instead of 90+ style nags. Tighten back to "error" when typed.
+      "@typescript-eslint/no-explicit-any": "warn",
     },
   },
 );

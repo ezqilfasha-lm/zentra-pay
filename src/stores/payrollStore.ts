@@ -1,8 +1,78 @@
 import { create } from "zustand";
 import type { Employee, PayrollRun, Payslip, StatutoryConfig, CustomPayItem } from "@/domain/types";
-import { defaultStatutoryConfig, socsoTable } from "@/domain/seedData";
+import { defaultStatutoryConfig, perkesoTable } from "@/domain/seedData";
 import { calculatePayroll } from "@/domain/payrollEngine";
+import { computeOvertimePay } from "@/domain/overtime";
 import { supabase } from "@/integrations/supabase/client";
+
+// Per-company settings persisted in companies.settings (jsonb).
+interface OvertimeSettings {
+  attendanceOvertimeEnabled: boolean;
+  overtimeHoursThreshold: number;
+  overtimeRateMultiplier: number;
+}
+interface CompanySettings {
+  statutory?: Partial<StatutoryConfig> | null;
+  overtime?: Partial<OvertimeSettings>;
+}
+
+// Merge persisted per-company settings into the effective StatutoryConfig used by
+// the payroll engine (statutory rates + overtime flags live on one object).
+const STATUTORY_RATE_KEYS = ["epfEmployeeRate", "epfEmployerRate", "epfEmployerRateAbove5k"] as const;
+
+function storedStatutoryOverrides(stored: Partial<StatutoryConfig> | null | undefined): Partial<StatutoryConfig> {
+  const overrides: Partial<StatutoryConfig> = {};
+  for (const key of STATUTORY_RATE_KEYS) {
+    const rate = stored?.[key];
+    if (typeof rate === "number" && Number.isFinite(rate) && rate >= 0 && rate <= 1) overrides[key] = rate;
+  }
+  if (typeof stored?.pcbEnabled === "boolean") overrides.pcbEnabled = stored.pcbEnabled;
+  return overrides;
+}
+
+function mergeStatutoryConfig(settings: CompanySettings | null | undefined): StatutoryConfig {
+  return { ...defaultStatutoryConfig, ...storedStatutoryOverrides(settings?.statutory), ...(settings?.overtime || {}) };
+}
+
+async function saveCompanySettings(companyId: string, patch: CompanySettings): Promise<CompanySettings | null> {
+  const { data: companyRow, error: readError } = await supabase.from("companies").select("settings").eq("id", companyId).single();
+  if (readError) return null;
+  const newSettings: CompanySettings = { ...((companyRow?.settings as CompanySettings) || {}), ...patch };
+  const { data: updatedRow, error } = await supabase
+    .from("companies")
+    .update({ settings: newSettings as any })
+    .eq("id", companyId)
+    .select("id")
+    .maybeSingle();
+  return error || !updatedRow ? null : newSettings;
+}
+
+// Sum overtime hours (hours worked beyond the daily threshold) per employee for a
+// month, from attendance logs. Shared by the full-run and single-employee paths so
+// both compute overtime consistently.
+async function fetchEmployeeOvertimeHours(
+  companyId: string,
+  month: number,
+  year: number,
+  threshold: number,
+): Promise<Map<string, number>> {
+  const startDate = new Date(year, month - 1, 1);
+  const endDate = new Date(year, month, 0, 23, 59, 59);
+  const { data } = await supabase
+    .from("attendance_logs")
+    .select("employee_id, total_hours")
+    .eq("company_id", companyId)
+    .gte("clock_in", startDate.toISOString())
+    .lte("clock_in", endDate.toISOString());
+
+  const map = new Map<string, number>();
+  (data || []).forEach((log: { employee_id: string; total_hours: number | null }) => {
+    const hours = Number(log.total_hours) || 0;
+    const overtime = Math.max(0, hours - threshold);
+    map.set(log.employee_id, (map.get(log.employee_id) || 0) + overtime);
+  });
+  return map;
+}
 
 // DB row <-> domain mappers
 function dbToEmployee(row: any): Employee {
@@ -21,6 +91,9 @@ function dbToEmployee(row: any): Employee {
     allowances: Number(row.allowances),
     dateJoined: row.date_joined || "",
     status: row.status,
+    deleted: row.deleted || false,
+    isForeignWorker: row.is_foreign_worker || false,
+    skbbkOptedOut: row.skbbk_opted_out || false,
     customPayItems: row.custom_pay_items as CustomPayItem[] | undefined,
     createdAt: row.created_at,
   };
@@ -64,17 +137,17 @@ interface PayrollStore {
   loading: boolean;
   initialized: boolean;
 
-  updateCompany: (data: { name?: string; registrationNumber?: string; address?: string }) => Promise<void>;
-  updateStatutoryConfig: (customRates: Partial<StatutoryConfig> | null) => Promise<void>;
+  updateStatutoryConfig: (customRates: Partial<StatutoryConfig> | null, companyId: string | null) => Promise<boolean>;
+  updateOvertimeSettings: (overtime: OvertimeSettings, companyId: string | null) => Promise<boolean>;
 
   fetchAll: (companyId?: string | null) => Promise<void>;
-  addEmployee: (emp: Omit<Employee, "id" | "companyId" | "createdAt">, companyId: string) => Promise<void>;
-  updateEmployee: (id: string, emp: Partial<Employee>) => Promise<void>;
-  deleteEmployee: (id: string) => Promise<void>;
-  resetEmployees: (companyId: string) => Promise<void>;
+  addEmployee: (emp: Omit<Employee, "id" | "companyId" | "createdAt">, companyId: string) => Promise<boolean>;
+  updateEmployee: (id: string, emp: Partial<Employee>) => Promise<boolean>;
+  deleteEmployee: (id: string) => Promise<boolean>;
+  resetEmployees: (companyId: string) => Promise<boolean>;
 
   createPayrollRun: (month: number, year: number, companyId: string) => Promise<string | null>;
-  finalizePayrollRun: (id: string) => Promise<void>;
+  finalizePayrollRun: (id: string) => Promise<boolean>;
   getPayslipsForRun: (runId: string) => Payslip[];
   generatePayslipForEmployee: (employeeId: string, month: number, year: number, companyId: string) => Promise<Payslip | null>;
 }
@@ -90,40 +163,20 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
   loading: false,
   initialized: false,
 
-  updateCompany: async (data) => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-
-    const updates: any = {};
-    if (data.name !== undefined) updates.company_name = data.name;
-    if (data.registrationNumber !== undefined) updates.company_registration = data.registrationNumber;
-    if (data.address !== undefined) updates.company_address = data.address;
-
-    const { error } = await supabase.from("profiles").update(updates as any).eq("id", user.id);
-    if (!error) {
-      set((s) => ({
-        companyName: data.name ?? s.companyName,
-        companyRegistration: data.registrationNumber ?? s.companyRegistration,
-        companyAddress: data.address ?? s.companyAddress,
-      }));
-    }
+  updateStatutoryConfig: async (customRates, companyId) => {
+    if (!companyId) return false;
+    const saved = await saveCompanySettings(companyId, { statutory: customRates });
+    if (!saved) return false;
+    set({ statutoryConfig: mergeStatutoryConfig(saved) });
+    return true;
   },
 
-  updateStatutoryConfig: async (customRates) => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-
-    const { error } = await supabase.from("profiles").update({
-      custom_statutory_rates: customRates as any,
-    } as any).eq("id", user.id);
-
-    if (!error) {
-      if (customRates) {
-        set({ statutoryConfig: { ...defaultStatutoryConfig, ...customRates } });
-      } else {
-        set({ statutoryConfig: defaultStatutoryConfig });
-      }
-    }
+  updateOvertimeSettings: async (overtime, companyId) => {
+    if (!companyId) return false;
+    const saved = await saveCompanySettings(companyId, { overtime });
+    if (!saved) return false;
+    set({ statutoryConfig: mergeStatutoryConfig(saved) });
+    return true;
   },
 
   fetchAll: async (companyId?: string | null) => {
@@ -143,32 +196,36 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
       psQuery = psQuery.eq("company_id", companyId);
     }
 
-    const [empRes, runRes, psRes, profileRes] = await Promise.all([
+    // Company info + per-company settings come from the companies table (tenant
+    // source of truth), not the per-user profile.
+    const companyQuery = companyId
+      ? supabase.from("companies").select("name, registration_number, address, settings").eq("id", companyId).single()
+      : Promise.resolve({ data: null });
+
+    const [empRes, runRes, psRes, companyRes] = await Promise.all([
       empQuery,
       runQuery,
       psQuery,
-      supabase.from("profiles").select("*").eq("id", user.id).single(),
+      companyQuery,
     ]);
 
-    const employees = (empRes.data || []).map(dbToEmployee);
+    const allEmployees = (empRes.data || []).map(dbToEmployee);
+    const employees = allEmployees.filter((e) => !e.deleted);
     const payrollRuns = (runRes.data || []).map(dbToPayrollRun);
 
-    const empMap = new Map(employees.map((e) => [e.id, e]));
+    const empMap = new Map(allEmployees.map((e) => [e.id, e]));
     const payslips = (psRes.data || []).map((row: any) =>
       dbToPayslip(row, empMap.get(row.employee_id))
     );
 
-    const profile = profileRes.data as any;
-    const customRates = profile?.custom_statutory_rates;
-    const statutoryConfig = customRates
-      ? { ...defaultStatutoryConfig, ...customRates }
-      : defaultStatutoryConfig;
+    const company = (companyRes as any).data;
+    const statutoryConfig = mergeStatutoryConfig(company?.settings as CompanySettings);
 
     set({
       employees, payrollRuns, payslips,
-      companyName: profile?.company_name || "My Company",
-      companyRegistration: profile?.company_registration || "",
-      companyAddress: profile?.company_address || "",
+      companyName: company?.name || "My Company",
+      companyRegistration: company?.registration_number || "",
+      companyAddress: company?.address || "",
       statutoryConfig,
       loading: false, initialized: true,
     });
@@ -176,7 +233,7 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
 
   addEmployee: async (emp, companyId) => {
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    if (!user) return false;
 
     const { data, error } = await supabase.from("employees").insert({
       user_id: user.id,
@@ -193,13 +250,15 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
       allowances: emp.allowances,
       date_joined: emp.dateJoined || null,
       status: emp.status,
+      is_foreign_worker: emp.isForeignWorker || false,
+      skbbk_opted_out: emp.skbbkOptedOut || false,
       custom_pay_items: (emp.customPayItems || []) as any,
     } as any).select().single();
 
-    if (!error && data) {
-      const newEmp = dbToEmployee(data);
-      set((s) => ({ employees: [...s.employees, newEmp] }));
-    }
+    if (error || !data) return false;
+    const newEmp = dbToEmployee(data);
+    set((s) => ({ employees: [...s.employees, newEmp] }));
+    return true;
   },
 
   updateEmployee: async (id, updates) => {
@@ -216,35 +275,50 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     if (updates.allowances !== undefined) dbUpdates.allowances = updates.allowances;
     if (updates.dateJoined !== undefined) dbUpdates.date_joined = updates.dateJoined || null;
     if (updates.status !== undefined) dbUpdates.status = updates.status;
+    if (updates.isForeignWorker !== undefined) dbUpdates.is_foreign_worker = updates.isForeignWorker;
+    if (updates.skbbkOptedOut !== undefined) dbUpdates.skbbk_opted_out = updates.skbbkOptedOut;
     if (updates.customPayItems !== undefined) dbUpdates.custom_pay_items = updates.customPayItems;
 
     const { data, error } = await supabase.from("employees").update(dbUpdates).eq("id", id).select().single();
 
-    if (!error && data) {
-      const updated = dbToEmployee(data);
-      set((s) => ({
-        employees: s.employees.map((e) => (e.id === id ? updated : e)),
-      }));
-    }
+    if (error || !data) return false;
+    const updated = dbToEmployee(data);
+    set((s) => ({
+      employees: s.employees.map((e) => (e.id === id ? updated : e)),
+    }));
+    return true;
   },
 
   deleteEmployee: async (id) => {
-    const { error } = await supabase.from("employees").delete().eq("id", id);
-    if (!error) {
-      set((s) => ({ employees: s.employees.filter((e) => e.id !== id) }));
-    }
+    const { data, error } = await supabase
+      .from("employees")
+      .update({ deleted: true, status: "TERMINATED" } as any)
+      .eq("id", id)
+      .select()
+      .single();
+    if (error || !data) return false;
+    const formerEmployee = dbToEmployee(data);
+    set((s) => ({
+      employees: s.employees.filter((e) => e.id !== id),
+      payslips: s.payslips.map((p) => (p.employeeId === id ? { ...p, employee: formerEmployee } : p)),
+    }));
+    return true;
   },
 
   resetEmployees: async (companyId) => {
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    if (!user) return false;
 
-    // Delete by company_id
-    await supabase.from("payslips").delete().eq("company_id", companyId);
-    await supabase.from("payroll_runs").delete().eq("company_id", companyId);
-    await supabase.from("employees").delete().eq("company_id", companyId);
+    for (const table of ["payslips", "payroll_runs", "employees"] as const) {
+      const { error } = await supabase.from(table).delete().eq("company_id", companyId);
+      if (error) {
+        await get().fetchAll(companyId);
+        return false;
+      }
+    }
 
     set({ employees: [], payslips: [], payrollRuns: [] });
+    return true;
   },
 
   createPayrollRun: async (month, year, companyId) => {
@@ -254,35 +328,14 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     const { employees, statutoryConfig } = get();
     const activeEmployees = employees.filter((e) => e.status === "ACTIVE");
 
-    // Check if attendance-based overtime is enabled
-    const overtimeEnabled = (statutoryConfig as any).attendanceOvertimeEnabled || false;
-    const overtimeThreshold = (statutoryConfig as any).overtimeHoursThreshold || 8;
-    const overtimeMultiplier = (statutoryConfig as any).overtimeRateMultiplier || 1.5;
+    // Attendance-based overtime (per-company config)
+    const overtimeEnabled = statutoryConfig.attendanceOvertimeEnabled || false;
+    const overtimeThreshold = statutoryConfig.overtimeHoursThreshold || 8;
+    const overtimeMultiplier = statutoryConfig.overtimeRateMultiplier || 1.5;
 
-    // Fetch attendance logs for this period if overtime is enabled
-    let employeeOvertimeHours: Map<string, number> = new Map();
-    
-    if (overtimeEnabled) {
-      const startDate = new Date(year, month - 1, 1);
-      const endDate = new Date(year, month, 0, 23, 59, 59);
-      
-      const { data: attendanceLogs } = await supabase
-        .from("attendance_logs")
-        .select("employee_id, total_hours")
-        .eq("company_id", companyId)
-        .gte("clock_in", startDate.toISOString())
-        .lte("clock_in", endDate.toISOString());
-
-      // Calculate overtime hours per employee
-      if (attendanceLogs) {
-        attendanceLogs.forEach((log) => {
-          const hours = Number(log.total_hours) || 0;
-          const overtime = Math.max(0, hours - overtimeThreshold);
-          const current = employeeOvertimeHours.get(log.employee_id) || 0;
-          employeeOvertimeHours.set(log.employee_id, current + overtime);
-        });
-      }
-    }
+    const employeeOvertimeHours = overtimeEnabled
+      ? await fetchEmployeeOvertimeHours(companyId, month, year, overtimeThreshold)
+      : new Map<string, number>();
 
     const { data: runData, error: runError } = await supabase
       .from("payroll_runs")
@@ -294,22 +347,14 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     const newRun = dbToPayrollRun(runData);
 
     const payslipInserts = activeEmployees.map((emp) => {
-      // Calculate overtime pay if enabled
-      let overtimePay = 0;
-      if (overtimeEnabled) {
-        const overtimeHours = employeeOvertimeHours.get(emp.id) || 0;
-        if (overtimeHours > 0) {
-          // Hourly rate = basic salary / (standard hours per month, ~176 hours for 8h × 22 days)
-          const monthlyHours = overtimeThreshold * 22;
-          const hourlyRate = emp.basicSalary / monthlyHours;
-          overtimePay = Math.round(overtimeHours * hourlyRate * overtimeMultiplier * 100) / 100;
-        }
-      }
+      const overtimePay = overtimeEnabled
+        ? computeOvertimePay(emp.basicSalary, employeeOvertimeHours.get(emp.id) || 0, overtimeThreshold, overtimeMultiplier)
+        : 0;
 
       const result = calculatePayroll(
-        { employee: emp, overtime: overtimePay },
+        { employee: emp, period: { month, year }, overtime: overtimePay },
         statutoryConfig,
-        socsoTable
+        perkesoTable
       );
       return {
         user_id: user.id,
@@ -325,7 +370,12 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
       };
     });
 
-    const { data: psData } = await supabase.from("payslips").insert(payslipInserts as any).select();
+    const { data: psData, error: psError } = await supabase.from("payslips").insert(payslipInserts as any).select();
+    if (psError) {
+      const { error: rollbackError } = await supabase.from("payroll_runs").delete().eq("id", newRun.id);
+      if (rollbackError) set((s) => ({ payrollRuns: [...s.payrollRuns, newRun] }));
+      return null;
+    }
 
     const empMap = new Map(activeEmployees.map((e) => [e.id, e]));
     const newPayslips = (psData || []).map((row: any) => dbToPayslip(row, empMap.get(row.employee_id)));
@@ -339,18 +389,20 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
   },
 
   finalizePayrollRun: async (id) => {
-    const { error } = await supabase
+    const { data: finalizedRow, error } = await supabase
       .from("payroll_runs")
       .update({ status: "FINALIZED" })
-      .eq("id", id);
+      .eq("id", id)
+      .select("id")
+      .maybeSingle();
 
-    if (!error) {
-      set((s) => ({
-        payrollRuns: s.payrollRuns.map((r) =>
-          r.id === id ? { ...r, status: "FINALIZED" as const } : r
-        ),
-      }));
-    }
+    if (error || !finalizedRow) return false;
+    set((s) => ({
+      payrollRuns: s.payrollRuns.map((r) =>
+        r.id === id ? { ...r, status: "FINALIZED" as const } : r
+      ),
+    }));
+    return true;
   },
 
   getPayslipsForRun: (runId) => {
@@ -380,7 +432,16 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     const existing = payslips.find((p) => p.payrollRunId === run!.id && p.employeeId === employeeId);
     if (existing) return existing;
 
-    const result = calculatePayroll({ employee: emp }, statutoryConfig, socsoTable);
+    // Compute overtime consistently with createPayrollRun (previously omitted here).
+    let overtimePay = 0;
+    if (statutoryConfig.attendanceOvertimeEnabled) {
+      const threshold = statutoryConfig.overtimeHoursThreshold || 8;
+      const multiplier = statutoryConfig.overtimeRateMultiplier || 1.5;
+      const hoursMap = await fetchEmployeeOvertimeHours(companyId, month, year, threshold);
+      overtimePay = computeOvertimePay(emp.basicSalary, hoursMap.get(employeeId) || 0, threshold, multiplier);
+    }
+
+    const result = calculatePayroll({ employee: emp, period: { month, year }, overtime: overtimePay }, statutoryConfig, perkesoTable);
     const { data: psData, error: psError } = await supabase.from("payslips").insert({
       user_id: user.id,
       company_id: companyId,

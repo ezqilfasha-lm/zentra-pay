@@ -16,7 +16,7 @@ import {
   DialogTrigger,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertTriangle, Save, Trash2, Loader2, Download, Database, RefreshCw, Upload, Clock } from "lucide-react";
 import { toast } from "sonner";
@@ -41,7 +41,7 @@ interface CompanyForm {
 }
 
 const Settings = () => {
-  const { statutoryConfig, resetEmployees, fetchAll, initialized, updateStatutoryConfig } = usePayrollStore();
+  const { statutoryConfig, resetEmployees, fetchAll, initialized, updateStatutoryConfig, updateOvertimeSettings } = usePayrollStore();
   const { user, activeCompanyId, isSuperAdmin } = useAuth();
 
   useEffect(() => {
@@ -56,8 +56,10 @@ const Settings = () => {
   const [profileSaving, setProfileSaving] = useState(false);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
-  const [resetPin, setResetPin] = useState("");
-  const [pinError, setPinError] = useState("");
+  // Type-to-confirm text ("DELETE"). This is a UI confirmation guard, not a
+  // security control — the real protection is RLS + admin role on the server.
+  const [resetConfirm, setResetConfirm] = useState("");
+  const RESET_CONFIRM_WORD = "DELETE";
 
   // Backup state
   const [backups, setBackups] = useState<Backup[]>([]);
@@ -77,20 +79,18 @@ const Settings = () => {
     epfEmployeeRate: (statutoryConfig.epfEmployeeRate * 100).toString(),
     epfEmployerRate: (statutoryConfig.epfEmployerRate * 100).toString(),
     epfEmployerRateAbove5k: (statutoryConfig.epfEmployerRateAbove5k * 100).toString(),
-    eisEmployeeRate: (statutoryConfig.eisEmployeeRate * 100).toString(),
-    eisWageCap: statutoryConfig.eisWageCap.toString(),
     pcbEnabled: statutoryConfig.pcbEnabled,
   });
 
   // Overtime settings state
   const [overtimeEnabled, setOvertimeEnabled] = useState(
-    (statutoryConfig as any).attendanceOvertimeEnabled || false
+    statutoryConfig.attendanceOvertimeEnabled || false
   );
   const [overtimeThreshold, setOvertimeThreshold] = useState(
-    ((statutoryConfig as any).overtimeHoursThreshold || 8).toString()
+    (statutoryConfig.overtimeHoursThreshold || 8).toString()
   );
   const [overtimeMultiplier, setOvertimeMultiplier] = useState(
-    ((statutoryConfig as any).overtimeRateMultiplier || 1.5).toString()
+    (statutoryConfig.overtimeRateMultiplier || 1.5).toString()
   );
   const [overtimeSaving, setOvertimeSaving] = useState(false);
 
@@ -134,13 +134,11 @@ const Settings = () => {
       epfEmployeeRate: (statutoryConfig.epfEmployeeRate * 100).toString(),
       epfEmployerRate: (statutoryConfig.epfEmployerRate * 100).toString(),
       epfEmployerRateAbove5k: (statutoryConfig.epfEmployerRateAbove5k * 100).toString(),
-      eisEmployeeRate: (statutoryConfig.eisEmployeeRate * 100).toString(),
-      eisWageCap: statutoryConfig.eisWageCap.toString(),
       pcbEnabled: statutoryConfig.pcbEnabled,
     });
-    setOvertimeEnabled((statutoryConfig as any).attendanceOvertimeEnabled || false);
-    setOvertimeThreshold(((statutoryConfig as any).overtimeHoursThreshold || 8).toString());
-    setOvertimeMultiplier(((statutoryConfig as any).overtimeRateMultiplier || 1.5).toString());
+    setOvertimeEnabled(statutoryConfig.attendanceOvertimeEnabled || false);
+    setOvertimeThreshold((statutoryConfig.overtimeHoursThreshold || 8).toString());
+    setOvertimeMultiplier((statutoryConfig.overtimeRateMultiplier || 1.5).toString());
   }, [statutoryConfig]);
 
   useEffect(() => {
@@ -260,39 +258,47 @@ const Settings = () => {
   };
 
   const saveStatutoryRates = async () => {
-    setRatesSaving(true);
     const customRates = {
-      epfEmployeeRate: parseFloat(editRates.epfEmployeeRate) / 100,
-      epfEmployerRate: parseFloat(editRates.epfEmployerRate) / 100,
-      epfEmployerRateAbove5k: parseFloat(editRates.epfEmployerRateAbove5k) / 100,
-      eisEmployeeRate: parseFloat(editRates.eisEmployeeRate) / 100,
-      eisEmployerRate: parseFloat(editRates.eisEmployeeRate) / 100,
-      eisWageCap: parseFloat(editRates.eisWageCap),
+      epfEmployeeRate: Number(editRates.epfEmployeeRate) / 100,
+      epfEmployerRate: Number(editRates.epfEmployerRate) / 100,
+      epfEmployerRateAbove5k: Number(editRates.epfEmployerRateAbove5k) / 100,
       pcbEnabled: editRates.pcbEnabled,
     };
-    await updateStatutoryConfig(customRates);
+    const { pcbEnabled, ...numericRates } = customRates;
+    const blank = [editRates.epfEmployeeRate, editRates.epfEmployerRate, editRates.epfEmployerRateAbove5k].some((v) => v.trim() === "");
+    if (blank || Object.values(numericRates).some((rate) => !Number.isFinite(rate) || rate < 0 || rate > 1)) {
+      toast.error("Enter a percentage between 0 and 100 for every rate");
+      return;
+    }
+    setRatesSaving(true);
+    const saved = await updateStatutoryConfig(customRates, activeCompanyId);
     setRatesSaving(false);
-    toast.success("Statutory rates updated");
+    if (saved) toast.success("Statutory rates updated");
+    else toast.error("Failed to update statutory rates");
   };
 
   const resetStatutoryRates = async () => {
-    await updateStatutoryConfig(null);
+    if (!(await updateStatutoryConfig(null, activeCompanyId))) {
+      toast.error("Failed to reset statutory rates");
+      return;
+    }
     setRatesUnlocked(false);
     toast.success("Statutory rates reset to defaults");
   };
 
   const saveOvertimeSettings = async () => {
     setOvertimeSaving(true);
-    const currentConfig = { ...(statutoryConfig as any) };
-    const updatedConfig = {
-      ...currentConfig,
-      attendanceOvertimeEnabled: overtimeEnabled,
-      overtimeHoursThreshold: parseFloat(overtimeThreshold) || 8,
-      overtimeRateMultiplier: parseFloat(overtimeMultiplier) || 1.5,
-    };
-    await updateStatutoryConfig(updatedConfig);
+    const saved = await updateOvertimeSettings(
+      {
+        attendanceOvertimeEnabled: overtimeEnabled,
+        overtimeHoursThreshold: parseFloat(overtimeThreshold) || 8,
+        overtimeRateMultiplier: parseFloat(overtimeMultiplier) || 1.5,
+      },
+      activeCompanyId,
+    );
     setOvertimeSaving(false);
-    toast.success("Overtime settings saved");
+    if (saved) toast.success("Overtime settings saved");
+    else toast.error("Failed to save overtime settings");
   };
 
   const formatBytes = (bytes: number) => {
@@ -335,11 +341,14 @@ const Settings = () => {
 
   const handleReset = async () => {
     setResetting(true);
-    await resetEmployees(activeCompanyId || "");
+    const cleared = await resetEmployees(activeCompanyId || "");
     setResetting(false);
+    if (!cleared) {
+      toast.error("Failed to clear employee data");
+      return;
+    }
     setResetDialogOpen(false);
-    setResetPin("");
-    setPinError("");
+    setResetConfirm("");
     toast.success("All employee data has been cleared");
   };
 
@@ -431,14 +440,18 @@ const Settings = () => {
                     <Button size="sm" variant="ghost" onClick={() => downloadBackup(backup)}>
                       <Download className="h-4 w-4" />
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-destructive hover:text-destructive"
-                      onClick={() => deleteBackup(backup)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    <ConfirmDialog
+                      trigger={
+                        <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive">
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      }
+                      title="Delete Backup"
+                      description={<>Are you sure you want to delete <strong>{backup.file_name}</strong>? This action cannot be undone.</>}
+                      confirmLabel="Delete"
+                      destructive
+                      onConfirm={() => deleteBackup(backup)}
+                    />
                   </div>
                 </div>
               ))
@@ -626,24 +639,8 @@ const Settings = () => {
               />
             </div>
             <div className="space-y-2">
-              <Label>EIS Rate (%)</Label>
-              <Input
-                value={
-                  ratesUnlocked ? editRates.eisEmployeeRate : `${(statutoryConfig.eisEmployeeRate * 100).toFixed(1)}%`
-                }
-                onChange={(e) => setEditRates({ ...editRates, eisEmployeeRate: e.target.value })}
-                readOnly={!ratesUnlocked}
-                className={ratesUnlocked ? "font-mono" : "bg-muted font-mono"}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>EIS Wage Cap (RM)</Label>
-              <Input
-                value={ratesUnlocked ? editRates.eisWageCap : `RM ${statutoryConfig.eisWageCap.toLocaleString()}`}
-                onChange={(e) => setEditRates({ ...editRates, eisWageCap: e.target.value })}
-                readOnly={!ratesUnlocked}
-                className={ratesUnlocked ? "font-mono" : "bg-muted font-mono"}
-              />
+              <Label>SOCSO, EIS and Lindung 24 Jam</Label>
+              <Input value="PERKESO schedule (RM6,000 ceiling)" readOnly className="bg-muted font-mono" />
             </div>
           </div>
           <Separator className="my-4" />
@@ -696,8 +693,7 @@ const Settings = () => {
             open={resetDialogOpen}
             onOpenChange={(open) => {
               setResetDialogOpen(open);
-              if (!open) setResetPin("");
-              setPinError("");
+              if (!open) setResetConfirm("");
             }}
           >
             <DialogTrigger asChild>
@@ -717,48 +713,31 @@ const Settings = () => {
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-4">
-                <p className="text-sm text-muted-foreground">Enter the 4-digit security PIN to proceed:</p>
-                <div className="flex justify-center">
-                  <InputOTP
-                    maxLength={4}
-                    value={resetPin}
-                    onChange={(val) => {
-                      setResetPin(val);
-                      setPinError("");
-                    }}
-                  >
-                    <InputOTPGroup>
-                      <InputOTPSlot index={0} />
-                      <InputOTPSlot index={1} />
-                      <InputOTPSlot index={2} />
-                      <InputOTPSlot index={3} />
-                    </InputOTPGroup>
-                  </InputOTP>
-                </div>
-                {pinError && <p className="text-sm text-destructive text-center">{pinError}</p>}
+                <p className="text-sm text-muted-foreground">
+                  Type <span className="font-mono font-semibold text-foreground">{RESET_CONFIRM_WORD}</span> to confirm:
+                </p>
+                <Input
+                  value={resetConfirm}
+                  onChange={(e) => setResetConfirm(e.target.value)}
+                  placeholder={RESET_CONFIRM_WORD}
+                  className="font-mono"
+                  autoComplete="off"
+                />
               </div>
               <div className="flex justify-end gap-3 mt-4">
                 <Button
                   variant="outline"
                   onClick={() => {
                     setResetDialogOpen(false);
-                    setResetPin("");
-                    setPinError("");
+                    setResetConfirm("");
                   }}
                 >
                   Cancel
                 </Button>
                 <Button
                   variant="destructive"
-                  onClick={() => {
-                    if (resetPin !== "4473") {
-                      setPinError("Incorrect PIN. Please try again.");
-                      setResetPin("");
-                      return;
-                    }
-                    handleReset();
-                  }}
-                  disabled={resetting || resetPin.length !== 4}
+                  onClick={handleReset}
+                  disabled={resetting || resetConfirm !== RESET_CONFIRM_WORD}
                 >
                   {resetting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                   Yes, Reset Everything

@@ -16,6 +16,7 @@ import {
   DialogTrigger,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertTriangle, Save, Trash2, Loader2, Download, Database, RefreshCw, Upload, Clock } from "lucide-react";
 import { toast } from "sonner";
@@ -433,14 +434,18 @@ const Settings = () => {
                     <Button size="sm" variant="ghost" onClick={() => downloadBackup(backup)}>
                       <Download className="h-4 w-4" />
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-destructive hover:text-destructive"
-                      onClick={() => deleteBackup(backup)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    <ConfirmDialog
+                      trigger={
+                        <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive">
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      }
+                      title="Delete Backup"
+                      description={<>Are you sure you want to delete <strong>{backup.file_name}</strong>? This action cannot be undone.</>}
+                      confirmLabel="Delete"
+                      destructive
+                      onConfirm={() => deleteBackup(backup)}
+                    />
                   </div>
                 </div>
               ))

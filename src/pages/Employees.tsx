@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
@@ -398,9 +399,18 @@ const Employees = () => {
                           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(emp)}>
                             <Edit className="h-3.5 w-3.5" />
                           </Button>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDelete(emp.id)}>
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                          <ConfirmDialog
+                            trigger={
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive">
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            }
+                            title="Remove Employee"
+                            description={<>Are you sure you want to remove <strong>{emp.name}</strong>? They will no longer appear here or in new payroll runs. Their existing payslips are kept.</>}
+                            confirmLabel="Remove"
+                            destructive
+                            onConfirm={() => handleDelete(emp.id)}
+                          />
                         </div>
                       </td>
                     </tr>

@@ -1,12 +1,15 @@
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Download, Eye, ArrowLeft, Share2, Copy, Check, Mail, Send, Loader2 } from "lucide-react";
+import { Download, Eye, ArrowLeft, Share2, Copy, Check, Mail, Send, Loader2, Lock } from "lucide-react";
 import { PayslipDocument } from "@/components/PayslipDocument";
 import type { Payslip } from "@/domain/types";
+import { sortRunsNewestFirst } from "@/domain/payrollRunOrder";
+import { payslipEmployeePosition } from "@/domain/payslipEmployee";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import { useSearchParams } from "react-router-dom";
@@ -25,7 +28,7 @@ function storagePath(companyId: string, payslipId: string) {
 }
 
 const Payslips = () => {
-  const { payrollRuns, payslips, fetchAll, initialized, loading } = usePayrollStore();
+  const { payrollRuns, payslips, fetchAll, finalizePayrollRun, initialized, loading } = usePayrollStore();
   const [searchParams] = useSearchParams();
   const [selectedRun, setSelectedRun] = useState("");
   const [selectedPayslip, setSelectedPayslip] = useState<Payslip | null>(null);
@@ -49,6 +52,8 @@ const Payslips = () => {
     setSelectedPayslip(null);
   }, [activeCompanyId, fetchAll]);
 
+  const sortedPayrollRuns = useMemo(() => sortRunsNewestFirst(payrollRuns), [payrollRuns]);
+
   // Fetch company details from companies table, tenant-aware
   useEffect(() => {
     let cancelled = false;
@@ -68,11 +73,11 @@ const Payslips = () => {
     return () => { cancelled = true; };
   }, [activeCompanyId]);
   useEffect(() => {
-    if (initialized && payrollRuns.length > 0 && !selectedRun) {
-      const defaultRun = searchParams.get("run") || payrollRuns[payrollRuns.length - 1]?.id || "";
+    if (initialized && sortedPayrollRuns.length > 0 && !selectedRun) {
+      const defaultRun = searchParams.get("run") || sortedPayrollRuns[0]?.id || "";
       setSelectedRun(defaultRun);
     }
-  }, [initialized, payrollRuns, searchParams, selectedRun]);
+  }, [initialized, sortedPayrollRuns, searchParams, selectedRun]);
 
   const runPayslips = payslips.filter((p) => p.payrollRunId === selectedRun);
   const run = payrollRuns.find((r) => r.id === selectedRun);
@@ -220,6 +225,11 @@ const Payslips = () => {
     }
   }, [selectedPayslip, emailAddress, companyName, run, ensureSignedUrl]);
 
+  const handleFinalize = async () => {
+    await finalizePayrollRun(selectedRun);
+    toast.success("Payroll finalized. Payslips are now locked.");
+  };
+
   if (loading && !initialized) {
     return (
       <AppLayout title="Payslips">
@@ -322,17 +332,35 @@ const Payslips = () => {
   return (
     <AppLayout title="Payslips">
       <div className="space-y-6 animate-fade-in">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
           <div className="w-64">
             <Select value={selectedRun} onValueChange={setSelectedRun}>
               <SelectTrigger><SelectValue placeholder="Select payroll run" /></SelectTrigger>
               <SelectContent>
-                {payrollRuns.map((r) => (
+                {sortedPayrollRuns.map((r) => (
                   <SelectItem key={r.id} value={r.id}>{monthNames[r.month]} {r.year}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
+          {run?.status === "FINALIZED" && (
+            <Button variant="default" disabled>
+              <Lock className="h-4 w-4 mr-2" />Finalized
+            </Button>
+          )}
+          {run?.status === "DRAFT" && (
+            <ConfirmDialog
+              trigger={
+                <Button variant="default">
+                  <Lock className="h-4 w-4 mr-2" />Finalize Payroll
+                </Button>
+              }
+              title="Finalize payroll?"
+              description={`Are you sure you want to finalize the payroll for ${monthNames[run.month]} ${run.year}? Payslips will be locked and cannot be edited.`}
+              confirmLabel="Finalize"
+              onConfirm={handleFinalize}
+            />
+          )}
         </div>
 
         <div className="bg-card border rounded-xl overflow-hidden">
@@ -351,7 +379,7 @@ const Payslips = () => {
               {runPayslips.map((ps) => (
                 <tr key={ps.id} className="border-b border-border/50 last:border-0 hover:bg-muted/30 transition-colors">
                   <td className="py-3 px-4 font-medium text-foreground">{ps.employee?.name}</td>
-                  <td className="py-3 px-4 text-muted-foreground">{ps.employee?.position}</td>
+                  <td className="py-3 px-4 text-muted-foreground">{payslipEmployeePosition(ps)}</td>
                   <td className="py-3 px-4 text-right font-mono">{fmt(ps.grossPay)}</td>
                   <td className="py-3 px-4 text-right font-mono text-destructive">{fmt(ps.totalDeductions)}</td>
                   <td className="py-3 px-4 text-right font-mono font-semibold">{fmt(ps.netPay)}</td>

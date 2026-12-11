@@ -1,6 +1,7 @@
 import { AppLayout } from "@/components/AppLayout";
 import { StatCard } from "@/components/StatCard";
 import { usePayrollStore } from "@/stores/payrollStore";
+import { payslipEmployeePosition } from "@/domain/payslipEmployee";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -157,7 +158,7 @@ const Dashboard = () => {
                     {latestPayslips.map((ps) => (
                       <tr key={ps.id} className="border-b border-border/50 last:border-0 hover:bg-muted/30 transition-colors">
                         <td className="py-3 px-4 font-medium text-foreground">{ps.employee?.name}</td>
-                        <td className="py-3 px-4 text-muted-foreground">{ps.employee?.position}</td>
+                        <td className="py-3 px-4 text-muted-foreground">{payslipEmployeePosition(ps)}</td>
                         <td className="py-3 px-4 text-right font-mono text-foreground">{fmt(ps.grossPay)}</td>
                         <td className="py-3 px-4 text-right font-mono text-destructive">{fmt(ps.totalDeductions)}</td>
                         <td className="py-3 px-4 text-right font-mono font-semibold text-foreground">{fmt(ps.netPay)}</td>

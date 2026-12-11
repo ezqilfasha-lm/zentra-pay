@@ -165,7 +165,7 @@ serve(async (req) => {
 
     // Fetch the authenticated user's data (RLS scopes rows to their company)
     const [empRes, runRes, psRes, profileRes] = await Promise.all([
-      supabase.from("employees").select("name, position, basic_salary, allowances, status, date_joined, custom_pay_items").order("name"),
+      supabase.from("employees").select("name, position, basic_salary, allowances, status, date_joined, custom_pay_items").eq("deleted", false).order("name"),
       supabase.from("payroll_runs").select("month, year, status, created_at").order("created_at", { ascending: false }).limit(5),
       supabase.from("payslips").select("employee_id, gross_pay, net_pay, total_deductions, earnings, deductions, employer_contributions, payroll_run_id").order("created_at", { ascending: false }).limit(20),
       supabase.from("profiles").select("company_name, company_registration").eq("id", userId).single(),

@@ -47,6 +47,7 @@ export interface Employee {
   allowances: number;
   dateJoined: string;
   status: EmployeeStatus;
+  deleted?: boolean;
   customPayItems?: CustomPayItem[];
   createdAt: string;
 }

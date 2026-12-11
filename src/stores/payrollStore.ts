@@ -68,6 +68,7 @@ function dbToEmployee(row: any): Employee {
     allowances: Number(row.allowances),
     dateJoined: row.date_joined || "",
     status: row.status,
+    deleted: row.deleted || false,
     customPayItems: row.custom_pay_items as CustomPayItem[] | undefined,
     createdAt: row.created_at,
   };
@@ -189,10 +190,11 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
       companyQuery,
     ]);
 
-    const employees = (empRes.data || []).map(dbToEmployee);
+    const allEmployees = (empRes.data || []).map(dbToEmployee);
+    const employees = allEmployees.filter((e) => !e.deleted);
     const payrollRuns = (runRes.data || []).map(dbToPayrollRun);
 
-    const empMap = new Map(employees.map((e) => [e.id, e]));
+    const empMap = new Map(allEmployees.map((e) => [e.id, e]));
     const payslips = (psRes.data || []).map((row: any) =>
       dbToPayslip(row, empMap.get(row.employee_id))
     );
@@ -265,9 +267,18 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
   },
 
   deleteEmployee: async (id) => {
-    const { error } = await supabase.from("employees").delete().eq("id", id);
-    if (!error) {
-      set((s) => ({ employees: s.employees.filter((e) => e.id !== id) }));
+    const { data, error } = await supabase
+      .from("employees")
+      .update({ deleted: true, status: "TERMINATED" } as any)
+      .eq("id", id)
+      .select()
+      .single();
+    if (!error && data) {
+      const formerEmployee = dbToEmployee(data);
+      set((s) => ({
+        employees: s.employees.filter((e) => e.id !== id),
+        payslips: s.payslips.map((p) => (p.employeeId === id ? { ...p, employee: formerEmployee } : p)),
+      }));
     }
   },
 

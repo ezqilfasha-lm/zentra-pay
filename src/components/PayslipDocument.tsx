@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Payslip } from "@/domain/types";
+import { payslipEmployeePosition } from "@/domain/payslipEmployee";
 import QRCode from "qrcode";
 
 interface PayslipDocumentProps {
@@ -18,6 +19,7 @@ export function PayslipDocument({ payslip, month, year, shareUrl, companyName = 
   const [qrUrl, setQrUrl] = useState("");
   const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
   const emp = payslip.employee;
+  const position = payslipEmployeePosition(payslip);
 
   useEffect(() => {
     // If a share URL is provided, QR encodes that URL for direct PDF download
@@ -31,7 +33,7 @@ export function PayslipDocument({ payslip, month, year, shareUrl, companyName = 
       ``,
       `Employee: ${emp?.name}`,
       `IC: ${emp?.icNumber}`,
-      `Position: ${emp?.position}`,
+      `Position: ${position}`,
       `EPF No: ${emp?.epfNumber}`,
       ``,
       `--- EARNINGS ---`,
@@ -59,7 +61,7 @@ export function PayslipDocument({ payslip, month, year, shareUrl, companyName = 
       ].join('\n');
       QRCode.toDataURL(compact, { width: 200, margin: 1 }).then(setQrUrl);
     });
-  }, [payslip, month, year, companyName, companyRegistration, emp, shareUrl]);
+  }, [payslip, month, year, companyName, companyRegistration, emp, position, shareUrl]);
 
   return (
     <div style={{ width: 794, padding: 40, backgroundColor: "#ffffff", fontFamily: "Inter, system-ui, sans-serif", color: "#1a1a2e" }}>
@@ -89,7 +91,7 @@ export function PayslipDocument({ payslip, month, year, shareUrl, companyName = 
         </div>
         <div>
           <p style={{ fontSize: 10, color: "#888", margin: 0, textTransform: "uppercase", letterSpacing: 1 }}>Position</p>
-          <p style={{ fontSize: 13, margin: "2px 0 0" }}>{emp?.position}</p>
+          <p style={{ fontSize: 13, margin: "2px 0 0" }}>{position}</p>
         </div>
         <div>
           <p style={{ fontSize: 10, color: "#888", margin: 0, textTransform: "uppercase", letterSpacing: 1 }}>EPF No.</p>

@@ -207,6 +207,7 @@ export type Database = {
           custom_pay_items: Json | null
           custom_role_id: string | null
           date_joined: string | null
+          deleted: boolean
           eis_number: string
           email: string | null
           epf_number: string
@@ -228,6 +229,7 @@ export type Database = {
           custom_pay_items?: Json | null
           custom_role_id?: string | null
           date_joined?: string | null
+          deleted?: boolean
           eis_number?: string
           email?: string | null
           epf_number?: string
@@ -249,6 +251,7 @@ export type Database = {
           custom_pay_items?: Json | null
           custom_role_id?: string | null
           date_joined?: string | null
+          deleted?: boolean
           eis_number?: string
           email?: string | null
           epf_number?: string

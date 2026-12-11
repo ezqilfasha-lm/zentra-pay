@@ -217,12 +217,17 @@ private, and corrects the statutory math. Deploy it as one unit in this order.
 | `...100005` | role-gates `UPDATE`/`DELETE` on `attendance_logs` / `leave_requests` (stops self-approval) |
 | `...100006` | adds `companies.settings` (per-company statutory/overtime config) + admin update policy |
 | `...100007` | `restore_user_backup(jsonb)` transactional, column-whitelisted restore function |
+| `20261211100001` | adds `employees.deleted` (soft delete, issue #13) and re-creates `restore_user_backup` with `deleted` whitelisted |
 
 ### D2. Ordering constraint (important)
 The bucket migration (`...100004`) changes the storage path to `<companyId>/<id>.pdf` and
 makes the bucket private. **Deploy the migration and the frontend together.** If the
 migration lands before the new frontend, payslip uploads (still using the old flat path)
 will be rejected by the new storage policies.
+
+The soft-delete migration (`20261211100001`) must be applied **before** the frontend and
+`payroll-chat` that use it: removing an employee now sets `employees.deleted`, and the AI
+chat filters on it. Without the column, both fail.
 
 ### D3. New secret
 Set `ALLOWED_ORIGINS` (A6) to your production origin(s), comma-separated. If unset, CORS

@@ -1,4 +1,7 @@
 import { useState, useEffect } from "react";
+import type { PayrollRun } from "@/domain/types";
+import { sortRunsNewestFirst } from "@/domain/payrollRunOrder";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { AppLayout } from "@/components/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePayrollStore } from "@/stores/payrollStore";
@@ -49,6 +52,60 @@ const Payroll = () => {
   const handleFinalize = async (id: string) => {
     await finalizePayrollRun(id);
     toast.success("Payroll run finalized. Payslips are now locked.");
+  };
+
+  const sortedRuns = sortRunsNewestFirst(payrollRuns);
+  const draftRuns = sortedRuns.filter((r) => r.status !== "FINALIZED");
+  const finalizedRuns = sortedRuns.filter((r) => r.status === "FINALIZED");
+
+  const renderRunSection = (heading: string, runs: PayrollRun[]) => {
+    if (runs.length === 0) return null;
+    return (
+      <section className="space-y-4">
+        <h2 className="text-base font-semibold text-foreground border-b pb-2">{heading}</h2>
+        {runs.map((run) => {
+          const runPayslips = payslips.filter((p) => p.payrollRunId === run.id);
+          const totalGross = runPayslips.reduce((s, p) => s + p.grossPay, 0);
+          const totalNet = runPayslips.reduce((s, p) => s + p.netPay, 0);
+
+          return (
+            <div key={run.id} className="bg-card border rounded-xl p-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-3">
+                    <h3 className="text-lg font-semibold text-foreground">{monthNames[run.month]} {run.year}</h3>
+                    <Badge variant={run.status === "FINALIZED" ? "default" : "secondary"}>{run.status}</Badge>
+                  </div>
+                  <div className="flex gap-6 mt-2 text-sm">
+                    <span className="text-muted-foreground">{runPayslips.length} employees</span>
+                    <span className="text-muted-foreground">Gross: <span className="font-mono font-medium text-foreground">{fmt(totalGross)}</span></span>
+                    <span className="text-muted-foreground">Net: <span className="font-mono font-medium text-foreground">{fmt(totalNet)}</span></span>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="outline" size="sm" onClick={() => navigate(`/payslips?run=${run.id}`)}>
+                    <Eye className="h-3.5 w-3.5 mr-1" />View Payslips
+                  </Button>
+                  {run.status === "DRAFT" && (
+                    <ConfirmDialog
+                      trigger={
+                        <Button variant="default" size="sm">
+                          <Lock className="h-3.5 w-3.5 mr-1" />Finalize
+                        </Button>
+                      }
+                      title="Finalize payroll?"
+                      description={`Are you sure you want to finalize the payroll for ${monthNames[run.month]} ${run.year}? Payslips will be locked and cannot be edited.`}
+                      confirmLabel="Finalize"
+                      onConfirm={() => handleFinalize(run.id)}
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </section>
+    );
   };
 
   if (loading && !initialized) {
@@ -115,46 +172,16 @@ const Payroll = () => {
           </Dialog>
         </div>
 
-        <div className="space-y-4">
-          {payrollRuns.slice().reverse().map((run) => {
-            const runPayslips = payslips.filter((p) => p.payrollRunId === run.id);
-            const totalGross = runPayslips.reduce((s, p) => s + p.grossPay, 0);
-            const totalNet = runPayslips.reduce((s, p) => s + p.netPay, 0);
-
-            return (
-              <div key={run.id} className="bg-card border rounded-xl p-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-3">
-                      <h3 className="text-lg font-semibold text-foreground">{monthNames[run.month]} {run.year}</h3>
-                      <Badge variant={run.status === "FINALIZED" ? "default" : "secondary"}>{run.status}</Badge>
-                    </div>
-                    <div className="flex gap-6 mt-2 text-sm">
-                      <span className="text-muted-foreground">{runPayslips.length} employees</span>
-                      <span className="text-muted-foreground">Gross: <span className="font-mono font-medium text-foreground">{fmt(totalGross)}</span></span>
-                      <span className="text-muted-foreground">Net: <span className="font-mono font-medium text-foreground">{fmt(totalNet)}</span></span>
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button variant="outline" size="sm" onClick={() => navigate(`/payslips?run=${run.id}`)}>
-                      <Eye className="h-3.5 w-3.5 mr-1" />View Payslips
-                    </Button>
-                    {run.status === "DRAFT" && (
-                      <Button variant="default" size="sm" onClick={() => handleFinalize(run.id)}>
-                        <Lock className="h-3.5 w-3.5 mr-1" />Finalize
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-          {payrollRuns.length === 0 && (
-            <div className="text-center py-16 text-muted-foreground">
-              <p>No payroll runs yet. Create your first payroll run.</p>
-            </div>
-          )}
-        </div>
+        {payrollRuns.length === 0 ? (
+          <div className="text-center py-16 text-muted-foreground">
+            <p>No payroll runs yet. Create your first payroll run.</p>
+          </div>
+        ) : (
+          <div className="space-y-8">
+            {renderRunSection("Not Finalized", draftRuns)}
+            {renderRunSection("Finalized", finalizedRuns)}
+          </div>
+        )}
       </div>
     </AppLayout>
   );

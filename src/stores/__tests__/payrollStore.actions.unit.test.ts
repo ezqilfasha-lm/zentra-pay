@@ -1,0 +1,252 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { createDbEmployeeRow, createDbPayrollRunRow, createDbPayslipRow } from "@/test-utils/testFactories";
+import { defaultStatutoryConfig } from "@/domain/seedData";
+import type { Employee } from "@/domain/types";
+
+type Op = "select" | "insert" | "update" | "delete";
+interface Call { table: string; op: Op; payload?: any }
+interface Result { data?: any; error?: { message: string } | null }
+
+const db = vi.hoisted(() => ({
+  calls: [] as Call[],
+  respond: (_call: Call): Result => ({ data: null, error: null }),
+}));
+
+vi.mock("@/integrations/supabase/client", () => {
+  const from = (table: string) => {
+    const call: Call = { table, op: "select" };
+    let written = false;
+    const write = (op: Op) => (payload?: any) => {
+      call.op = op;
+      call.payload = payload;
+      written = true;
+      return builder;
+    };
+    const run = () => {
+      db.calls.push(call);
+      return { data: null, error: null, ...db.respond(call) };
+    };
+    const builder: any = {
+      insert: write("insert"),
+      update: write("update"),
+      delete: write("delete"),
+      select: () => {
+        if (!written) call.op = "select";
+        return builder;
+      },
+      eq: () => builder,
+      gte: () => builder,
+      lte: () => builder,
+      order: () => builder,
+      single: () => Promise.resolve(run()),
+      maybeSingle: () => Promise.resolve(run()),
+      then: (resolve: any, reject: any) => Promise.resolve(run()).then(resolve, reject),
+    };
+    return builder;
+  };
+  return { supabase: { from, auth: { getUser: async () => ({ data: { user: { id: "user-test" } } }) } } };
+});
+
+import { usePayrollStore } from "@/stores/payrollStore";
+
+const failure = { error: { message: "denied" } };
+const callsTo = (table: string, op: Op) => db.calls.filter((c) => c.table === table && c.op === op);
+
+beforeEach(() => {
+  db.calls.length = 0;
+  db.respond = () => ({ data: null, error: null });
+  usePayrollStore.setState({
+    employees: [], payrollRuns: [], payslips: [],
+    statutoryConfig: defaultStatutoryConfig, loading: false, initialized: false,
+  });
+});
+
+describe("fetchAll", () => {
+  it("hides removed employees from the list but keeps them on their payslips", async () => {
+    const current = createDbEmployeeRow({ id: "emp-current" });
+    const removed = createDbEmployeeRow({ id: "emp-removed", name: "Gone Person", deleted: true, status: "TERMINATED" });
+    db.respond = ({ table }) => {
+      if (table === "employees") return { data: [current, removed] };
+      if (table === "payslips") return { data: [createDbPayslipRow({ employee_id: "emp-removed" })] };
+      return { data: [] };
+    };
+
+    await usePayrollStore.getState().fetchAll("comp-test");
+
+    const { employees, payslips } = usePayrollStore.getState();
+    expect(employees.map((e) => e.id)).toEqual(["emp-current"]);
+    expect(payslips[0].employee).toMatchObject({ name: "Gone Person", deleted: true });
+  });
+});
+
+describe("deleteEmployee", () => {
+  const seedEmployeeWithPayslip = async () => {
+    const row = createDbEmployeeRow({ id: "emp-1" });
+    db.respond = ({ table }) => {
+      if (table === "employees") return { data: [row] };
+      if (table === "payslips") return { data: [createDbPayslipRow({ employee_id: "emp-1" })] };
+      return { data: [] };
+    };
+    await usePayrollStore.getState().fetchAll("comp-test");
+    db.calls.length = 0;
+    return row;
+  };
+
+  it("flags the row instead of deleting it, so cascading payslips survive", async () => {
+    const row = await seedEmployeeWithPayslip();
+    db.respond = () => ({ data: { ...row, deleted: true, status: "TERMINATED" } });
+
+    const removed = await usePayrollStore.getState().deleteEmployee("emp-1");
+
+    expect(removed).toBe(true);
+    expect(callsTo("employees", "delete")).toHaveLength(0);
+    expect(callsTo("employees", "update")[0].payload).toEqual({ deleted: true, status: "TERMINATED" });
+    const { employees, payslips } = usePayrollStore.getState();
+    expect(employees).toHaveLength(0);
+    expect(payslips[0].employee).toMatchObject({ name: row.name, deleted: true });
+  });
+
+  it("reports failure and leaves state untouched when the update is rejected", async () => {
+    await seedEmployeeWithPayslip();
+    db.respond = () => failure;
+
+    const removed = await usePayrollStore.getState().deleteEmployee("emp-1");
+
+    expect(removed).toBe(false);
+    expect(usePayrollStore.getState().employees).toHaveLength(1);
+  });
+});
+
+describe("createPayrollRun", () => {
+  it("removes the run again when its payslips cannot be saved", async () => {
+    usePayrollStore.setState({ employees: [activeEmployee()] });
+    db.respond = ({ table, op }) => {
+      if (table === "payroll_runs" && op === "insert") return { data: createDbPayrollRunRow({ id: "run-1" }) };
+      if (table === "payslips" && op === "insert") return failure;
+      return {};
+    };
+
+    const runId = await usePayrollStore.getState().createPayrollRun(3, 2026, "comp-test");
+
+    expect(runId).toBeNull();
+    expect(callsTo("payroll_runs", "delete")).toHaveLength(1);
+    expect(usePayrollStore.getState().payrollRuns).toHaveLength(0);
+  });
+
+  it("keeps showing the empty run when it could not be removed", async () => {
+    usePayrollStore.setState({ employees: [activeEmployee()] });
+    db.respond = ({ table, op }) => {
+      if (table === "payroll_runs" && op === "insert") return { data: createDbPayrollRunRow({ id: "run-1" }) };
+      return failure;
+    };
+
+    const runId = await usePayrollStore.getState().createPayrollRun(3, 2026, "comp-test");
+
+    expect(runId).toBeNull();
+    expect(usePayrollStore.getState().payrollRuns.map((r) => r.id)).toEqual(["run-1"]);
+  });
+});
+
+describe("Lindung 24 Jam", () => {
+  const skbbkOnSavedPayslip = async (month: number, employee = activeEmployee()) => {
+    usePayrollStore.setState({ employees: [employee] });
+    db.respond = ({ table, op }) =>
+      table === "payroll_runs" && op === "insert" ? { data: createDbPayrollRunRow({ id: "run-1", month }) } : { data: [] };
+
+    await usePayrollStore.getState().createPayrollRun(month, 2026, "comp-test");
+
+    return callsTo("payslips", "insert")[0].payload[0].deductions.skbbkEmployee;
+  };
+
+  it("is deducted on a run for June 2026 or later", async () => {
+    expect(await skbbkOnSavedPayslip(6)).toBe(22.15);
+  });
+
+  it("is not deducted on a run for an earlier month", async () => {
+    expect(await skbbkOnSavedPayslip(5)).toBe(0);
+  });
+
+  it("is not deducted for an employee who opted out", async () => {
+    expect(await skbbkOnSavedPayslip(6, { ...activeEmployee(), skbbkOptedOut: true })).toBe(0);
+  });
+
+  it("saves the employee's foreign-worker and opt-out status", async () => {
+    db.respond = ({ payload }) => ({ data: createDbEmployeeRow(payload) });
+    const { id, companyId, createdAt, ...newEmployee } = activeEmployee();
+
+    await usePayrollStore.getState().addEmployee({ ...newEmployee, isForeignWorker: true }, "comp-test");
+
+    expect(callsTo("employees", "insert")[0].payload).toMatchObject({ is_foreign_worker: true, skbbk_opted_out: false });
+    expect(usePayrollStore.getState().employees[0].isForeignWorker).toBe(true);
+  });
+});
+
+describe("finalizePayrollRun", () => {
+  it("does not mark the run finalized when the update is rejected", async () => {
+    usePayrollStore.setState({
+      payrollRuns: [{ id: "run-1", companyId: "comp-test", month: 3, year: 2026, status: "DRAFT", createdAt: "2026-03-01" }],
+    });
+    db.respond = () => failure;
+
+    const finalized = await usePayrollStore.getState().finalizePayrollRun("run-1");
+
+    expect(finalized).toBe(false);
+    expect(usePayrollStore.getState().payrollRuns[0].status).toBe("DRAFT");
+  });
+});
+
+describe("company settings", () => {
+  it("saves overtime settings without dropping the stored statutory rates", async () => {
+    db.respond = ({ op }) => ({ data: op === "select" ? { settings: { statutory: { epfEmployeeRate: 0.09 } } } : { id: "comp-test" } });
+
+    const saved = await usePayrollStore.getState().updateOvertimeSettings(
+      { attendanceOvertimeEnabled: true, overtimeHoursThreshold: 9, overtimeRateMultiplier: 2 },
+      "comp-test",
+    );
+
+    expect(saved).toBe(true);
+    expect(callsTo("companies", "update")[0].payload.settings).toEqual({
+      statutory: { epfEmployeeRate: 0.09 },
+      overtime: { attendanceOvertimeEnabled: true, overtimeHoursThreshold: 9, overtimeRateMultiplier: 2 },
+    });
+    expect(usePayrollStore.getState().statutoryConfig).toMatchObject({ epfEmployeeRate: 0.09, overtimeHoursThreshold: 9 });
+  });
+
+  it("writes nothing when the current settings cannot be read", async () => {
+    db.respond = ({ op }) => (op === "select" ? failure : {});
+
+    const saved = await usePayrollStore.getState().updateStatutoryConfig({ epfEmployeeRate: 0.09 }, "comp-test");
+
+    expect(saved).toBe(false);
+    expect(callsTo("companies", "update")).toHaveLength(0);
+    expect(usePayrollStore.getState().statutoryConfig).toEqual(defaultStatutoryConfig);
+  });
+
+  it("reports failure when row-level security silently updates no row", async () => {
+    db.respond = ({ op }) => (op === "select" ? { data: { settings: {} } } : { data: null });
+
+    const saved = await usePayrollStore.getState().updateStatutoryConfig({ epfEmployeeRate: 0.09 }, "comp-test");
+
+    expect(saved).toBe(false);
+    expect(usePayrollStore.getState().statutoryConfig).toEqual(defaultStatutoryConfig);
+  });
+
+  it("ignores stored rates that are blank, out of range or no longer used", async () => {
+    db.respond = ({ table }) =>
+      table === "companies"
+        ? { data: { settings: { statutory: { epfEmployeeRate: null, epfEmployerRate: 1.3, epfEmployerRateAbove5k: 0.1, eisWageCap: 5000 } } } }
+        : { data: [] };
+
+    await usePayrollStore.getState().fetchAll("comp-test");
+
+    expect(usePayrollStore.getState().statutoryConfig).toEqual({ ...defaultStatutoryConfig, epfEmployerRateAbove5k: 0.1 });
+  });
+});
+
+function activeEmployee(): Employee {
+  return {
+    id: "emp-1", companyId: "comp-test", name: "Test Employee", icNumber: "900101-10-1234", position: "Staff",
+    taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: 3000, allowances: 0,
+    dateJoined: "2024-01-01", status: "ACTIVE", createdAt: "2024-01-01",
+  };
+}

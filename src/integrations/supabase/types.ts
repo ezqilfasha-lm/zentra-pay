@@ -213,8 +213,10 @@ export type Database = {
           epf_number: string
           ic_number: string
           id: string
+          is_foreign_worker: boolean
           name: string
           position: string
+          skbbk_opted_out: boolean
           socso_number: string
           status: string
           tax_number: string
@@ -235,8 +237,10 @@ export type Database = {
           epf_number?: string
           ic_number: string
           id?: string
+          is_foreign_worker?: boolean
           name: string
           position?: string
+          skbbk_opted_out?: boolean
           socso_number?: string
           status?: string
           tax_number?: string
@@ -257,8 +261,10 @@ export type Database = {
           epf_number?: string
           ic_number?: string
           id?: string
+          is_foreign_worker?: boolean
           name?: string
           position?: string
+          skbbk_opted_out?: boolean
           socso_number?: string
           status?: string
           tax_number?: string

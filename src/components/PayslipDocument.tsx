@@ -20,6 +20,7 @@ export function PayslipDocument({ payslip, month, year, shareUrl, companyName = 
   const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
   const emp = payslip.employee;
   const position = payslipEmployeePosition(payslip);
+  const skbbk = payslip.deductions.skbbkEmployee ?? 0;
 
   useEffect(() => {
     // If a share URL is provided, QR encodes that URL for direct PDF download
@@ -47,7 +48,8 @@ export function PayslipDocument({ payslip, month, year, shareUrl, companyName = 
       `--- DEDUCTIONS ---`,
       `EPF (11%): RM ${payslip.deductions.epfEmployee.toFixed(2)}`,
       `SOCSO: RM ${payslip.deductions.socsoEmployee.toFixed(2)}`,
-      `EIS (0.2%): RM ${payslip.deductions.eisEmployee.toFixed(2)}`,
+      `EIS: RM ${payslip.deductions.eisEmployee.toFixed(2)}`,
+      skbbk > 0 ? `Lindung 24 Jam (SKBBK): RM ${skbbk.toFixed(2)}` : '',
       payslip.deductions.pcb > 0 ? `PCB/Tax (estimate): RM ${payslip.deductions.pcb.toFixed(2)}` : '',
       `Total Deductions: RM ${payslip.totalDeductions.toFixed(2)}`,
       ``,
@@ -61,7 +63,7 @@ export function PayslipDocument({ payslip, month, year, shareUrl, companyName = 
       ].join('\n');
       QRCode.toDataURL(compact, { width: 200, margin: 1 }).then(setQrUrl);
     });
-  }, [payslip, month, year, companyName, companyRegistration, emp, position, shareUrl]);
+  }, [payslip, month, year, companyName, companyRegistration, emp, position, skbbk, shareUrl]);
 
   return (
     <div style={{ width: 794, padding: 40, backgroundColor: "#ffffff", fontFamily: "Inter, system-ui, sans-serif", color: "#1a1a2e" }}>
@@ -139,7 +141,8 @@ export function PayslipDocument({ payslip, month, year, shareUrl, companyName = 
               {[
                 ["EPF (11%)", payslip.deductions.epfEmployee],
                 ["SOCSO", payslip.deductions.socsoEmployee],
-                ["EIS (0.2%)", payslip.deductions.eisEmployee],
+                ["EIS", payslip.deductions.eisEmployee],
+                ["Lindung 24 Jam (SKBBK)", skbbk],
                 ["PCB / Tax (estimate)", payslip.deductions.pcb],
                 ...(payslip.deductions.customDeductions || []).map((cd) => [cd.name, cd.amount]),
               ].filter(([, v]) => (v as number) > 0).map(([label, val]) => (

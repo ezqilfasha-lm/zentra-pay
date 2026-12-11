@@ -79,9 +79,6 @@ const Settings = () => {
     epfEmployeeRate: (statutoryConfig.epfEmployeeRate * 100).toString(),
     epfEmployerRate: (statutoryConfig.epfEmployerRate * 100).toString(),
     epfEmployerRateAbove5k: (statutoryConfig.epfEmployerRateAbove5k * 100).toString(),
-    eisEmployeeRate: (statutoryConfig.eisEmployeeRate * 100).toString(),
-    eisEmployerRate: (statutoryConfig.eisEmployerRate * 100).toString(),
-    eisWageCap: statutoryConfig.eisWageCap.toString(),
     pcbEnabled: statutoryConfig.pcbEnabled,
   });
 
@@ -137,9 +134,6 @@ const Settings = () => {
       epfEmployeeRate: (statutoryConfig.epfEmployeeRate * 100).toString(),
       epfEmployerRate: (statutoryConfig.epfEmployerRate * 100).toString(),
       epfEmployerRateAbove5k: (statutoryConfig.epfEmployerRateAbove5k * 100).toString(),
-      eisEmployeeRate: (statutoryConfig.eisEmployeeRate * 100).toString(),
-      eisEmployerRate: (statutoryConfig.eisEmployerRate * 100).toString(),
-      eisWageCap: statutoryConfig.eisWageCap.toString(),
       pcbEnabled: statutoryConfig.pcbEnabled,
     });
     setOvertimeEnabled(statutoryConfig.attendanceOvertimeEnabled || false);
@@ -264,30 +258,37 @@ const Settings = () => {
   };
 
   const saveStatutoryRates = async () => {
-    setRatesSaving(true);
     const customRates = {
-      epfEmployeeRate: parseFloat(editRates.epfEmployeeRate) / 100,
-      epfEmployerRate: parseFloat(editRates.epfEmployerRate) / 100,
-      epfEmployerRateAbove5k: parseFloat(editRates.epfEmployerRateAbove5k) / 100,
-      eisEmployeeRate: parseFloat(editRates.eisEmployeeRate) / 100,
-      eisEmployerRate: parseFloat(editRates.eisEmployerRate) / 100,
-      eisWageCap: parseFloat(editRates.eisWageCap),
+      epfEmployeeRate: Number(editRates.epfEmployeeRate) / 100,
+      epfEmployerRate: Number(editRates.epfEmployerRate) / 100,
+      epfEmployerRateAbove5k: Number(editRates.epfEmployerRateAbove5k) / 100,
       pcbEnabled: editRates.pcbEnabled,
     };
-    await updateStatutoryConfig(customRates, activeCompanyId);
+    const { pcbEnabled, ...numericRates } = customRates;
+    const blank = [editRates.epfEmployeeRate, editRates.epfEmployerRate, editRates.epfEmployerRateAbove5k].some((v) => v.trim() === "");
+    if (blank || Object.values(numericRates).some((rate) => !Number.isFinite(rate) || rate < 0 || rate > 1)) {
+      toast.error("Enter a percentage between 0 and 100 for every rate");
+      return;
+    }
+    setRatesSaving(true);
+    const saved = await updateStatutoryConfig(customRates, activeCompanyId);
     setRatesSaving(false);
-    toast.success("Statutory rates updated");
+    if (saved) toast.success("Statutory rates updated");
+    else toast.error("Failed to update statutory rates");
   };
 
   const resetStatutoryRates = async () => {
-    await updateStatutoryConfig(null, activeCompanyId);
+    if (!(await updateStatutoryConfig(null, activeCompanyId))) {
+      toast.error("Failed to reset statutory rates");
+      return;
+    }
     setRatesUnlocked(false);
     toast.success("Statutory rates reset to defaults");
   };
 
   const saveOvertimeSettings = async () => {
     setOvertimeSaving(true);
-    await updateOvertimeSettings(
+    const saved = await updateOvertimeSettings(
       {
         attendanceOvertimeEnabled: overtimeEnabled,
         overtimeHoursThreshold: parseFloat(overtimeThreshold) || 8,
@@ -296,7 +297,8 @@ const Settings = () => {
       activeCompanyId,
     );
     setOvertimeSaving(false);
-    toast.success("Overtime settings saved");
+    if (saved) toast.success("Overtime settings saved");
+    else toast.error("Failed to save overtime settings");
   };
 
   const formatBytes = (bytes: number) => {
@@ -339,8 +341,12 @@ const Settings = () => {
 
   const handleReset = async () => {
     setResetting(true);
-    await resetEmployees(activeCompanyId || "");
+    const cleared = await resetEmployees(activeCompanyId || "");
     setResetting(false);
+    if (!cleared) {
+      toast.error("Failed to clear employee data");
+      return;
+    }
     setResetDialogOpen(false);
     setResetConfirm("");
     toast.success("All employee data has been cleared");
@@ -633,35 +639,8 @@ const Settings = () => {
               />
             </div>
             <div className="space-y-2">
-              <Label>EIS Employee Rate (%)</Label>
-              <Input
-                value={
-                  ratesUnlocked ? editRates.eisEmployeeRate : `${(statutoryConfig.eisEmployeeRate * 100).toFixed(1)}%`
-                }
-                onChange={(e) => setEditRates({ ...editRates, eisEmployeeRate: e.target.value })}
-                readOnly={!ratesUnlocked}
-                className={ratesUnlocked ? "font-mono" : "bg-muted font-mono"}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>EIS Employer Rate (%)</Label>
-              <Input
-                value={
-                  ratesUnlocked ? editRates.eisEmployerRate : `${(statutoryConfig.eisEmployerRate * 100).toFixed(1)}%`
-                }
-                onChange={(e) => setEditRates({ ...editRates, eisEmployerRate: e.target.value })}
-                readOnly={!ratesUnlocked}
-                className={ratesUnlocked ? "font-mono" : "bg-muted font-mono"}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>EIS Wage Cap (RM)</Label>
-              <Input
-                value={ratesUnlocked ? editRates.eisWageCap : `RM ${statutoryConfig.eisWageCap.toLocaleString()}`}
-                onChange={(e) => setEditRates({ ...editRates, eisWageCap: e.target.value })}
-                readOnly={!ratesUnlocked}
-                className={ratesUnlocked ? "font-mono" : "bg-muted font-mono"}
-              />
+              <Label>SOCSO, EIS and Lindung 24 Jam</Label>
+              <Input value="PERKESO schedule (RM6,000 ceiling)" readOnly className="bg-muted font-mono" />
             </div>
           </div>
           <Separator className="my-4" />

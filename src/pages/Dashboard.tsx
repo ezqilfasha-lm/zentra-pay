@@ -192,6 +192,7 @@ const Dashboard = () => {
                       { label: "EPF (Employer)", value: fmt(latestPayslips.reduce((s, p) => s + p.employerContributions.epfEmployer, 0)) },
                       { label: "SOCSO (Employee)", value: fmt(latestPayslips.reduce((s, p) => s + p.deductions.socsoEmployee, 0)) },
                       { label: "EIS (Employee)", value: fmt(latestPayslips.reduce((s, p) => s + p.deductions.eisEmployee, 0)) },
+                      { label: "Lindung 24 Jam (Employee)", value: fmt(latestPayslips.reduce((s, p) => s + (p.deductions.skbbkEmployee ?? 0), 0)) },
                       { label: "PCB / Tax (est.)", value: fmt(latestPayslips.reduce((s, p) => s + p.deductions.pcb, 0)) },
                     ].map((item) => (
                       <div key={item.label} className="flex justify-between items-center">

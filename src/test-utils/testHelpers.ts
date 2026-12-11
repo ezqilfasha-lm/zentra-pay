@@ -1,6 +1,7 @@
-import { defaultStatutoryConfig, socsoTable } from "@/domain/seedData";
+import { defaultStatutoryConfig, perkesoTable } from "@/domain/seedData";
 import { calculatePayroll } from "@/domain/payrollEngine";
-import type { Employee, StatutoryConfig, SocsoWageBand } from "@/domain/types";
+import { SKBBK_PERIOD } from "./testFactories";
+import type { Employee, StatutoryConfig, PerkesoWageBand } from "@/domain/types";
 
 /**
  * Quick payroll calculation helper for tests
@@ -9,9 +10,9 @@ export function quickPayroll(
   employee: Employee,
   extras: { overtime?: number; bonus?: number; commissions?: number } = {},
   config: StatutoryConfig = defaultStatutoryConfig,
-  table: SocsoWageBand[] = socsoTable
+  table: PerkesoWageBand[] = perkesoTable
 ) {
-  return calculatePayroll({ employee, ...extras }, config, table);
+  return calculatePayroll({ employee, period: SKBBK_PERIOD, ...extras }, config, table);
 }
 
 /**

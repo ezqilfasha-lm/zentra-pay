@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { Employee, PayrollRun, Payslip, StatutoryConfig, CustomPayItem } from "@/domain/types";
-import { defaultStatutoryConfig, socsoTable } from "@/domain/seedData";
+import { defaultStatutoryConfig, perkesoTable } from "@/domain/seedData";
 import { calculatePayroll } from "@/domain/payrollEngine";
 import { computeOvertimePay } from "@/domain/overtime";
 import { supabase } from "@/integrations/supabase/client";
@@ -77,6 +77,8 @@ function dbToEmployee(row: any): Employee {
     dateJoined: row.date_joined || "",
     status: row.status,
     deleted: row.deleted || false,
+    isForeignWorker: row.is_foreign_worker || false,
+    skbbkOptedOut: row.skbbk_opted_out || false,
     customPayItems: row.custom_pay_items as CustomPayItem[] | undefined,
     createdAt: row.created_at,
   };
@@ -233,6 +235,8 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
       allowances: emp.allowances,
       date_joined: emp.dateJoined || null,
       status: emp.status,
+      is_foreign_worker: emp.isForeignWorker || false,
+      skbbk_opted_out: emp.skbbkOptedOut || false,
       custom_pay_items: (emp.customPayItems || []) as any,
     } as any).select().single();
 
@@ -256,6 +260,8 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     if (updates.allowances !== undefined) dbUpdates.allowances = updates.allowances;
     if (updates.dateJoined !== undefined) dbUpdates.date_joined = updates.dateJoined || null;
     if (updates.status !== undefined) dbUpdates.status = updates.status;
+    if (updates.isForeignWorker !== undefined) dbUpdates.is_foreign_worker = updates.isForeignWorker;
+    if (updates.skbbkOptedOut !== undefined) dbUpdates.skbbk_opted_out = updates.skbbkOptedOut;
     if (updates.customPayItems !== undefined) dbUpdates.custom_pay_items = updates.customPayItems;
 
     const { data, error } = await supabase.from("employees").update(dbUpdates).eq("id", id).select().single();
@@ -331,9 +337,9 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
         : 0;
 
       const result = calculatePayroll(
-        { employee: emp, overtime: overtimePay },
+        { employee: emp, period: { month, year }, overtime: overtimePay },
         statutoryConfig,
-        socsoTable
+        perkesoTable
       );
       return {
         user_id: user.id,
@@ -417,7 +423,7 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
       overtimePay = computeOvertimePay(emp.basicSalary, hoursMap.get(employeeId) || 0, threshold, multiplier);
     }
 
-    const result = calculatePayroll({ employee: emp, overtime: overtimePay }, statutoryConfig, socsoTable);
+    const result = calculatePayroll({ employee: emp, period: { month, year }, overtime: overtimePay }, statutoryConfig, perkesoTable);
     const { data: psData, error: psError } = await supabase.from("payslips").insert({
       user_id: user.id,
       company_id: companyId,

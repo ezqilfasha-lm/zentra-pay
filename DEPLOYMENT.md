@@ -178,13 +178,17 @@ these before go-live:
    rotate the keys, and use `.env.example` as the template. (The anon key is
    public-by-design, but it shouldn't live in history.)
 
-4. **Statutory accuracy.** ✅ Code updated: SOCSO now uses the official PERKESO
-   Category-1 table (RM6,000 ceiling), EPF applies Third-Schedule whole-ringgit
-   rounding, and PCB subtracts standard reliefs. **You must still verify the figures
-   against the official PERKESO/KWSP/LHDN schedules** — reference checkpoints are pinned
-   in `src/domain/__tests__/statutory-reference.unit.test.ts`. **PCB remains a labelled
-   estimate**: it does not implement the full cumulative LHDN MTD (no marital category /
-   children / year-to-date). See Part D.
+4. **Statutory accuracy.** ✅ SOCSO, EIS and Lindung 24 Jam (SKBBK) use the official
+   PERKESO wage-band schedules (RM6,000 ceiling; sources cited in
+   `src/domain/seedData.ts`), EPF applies Third-Schedule whole-ringgit rounding, and PCB
+   subtracts standard reliefs. Checkpoints are pinned in
+   `src/domain/__tests__/statutory-reference.unit.test.ts`. **Still not modelled:**
+   - PCB is a labelled estimate, not the cumulative LHDN MTD (no marital category /
+     children / year-to-date).
+   - SOCSO second category (employees aged 60 and above).
+   - EPF for foreign workers (charged at the standard 11% / 13% / 12%).
+   - The higher Lindung 24 Jam schedules due from June 2028 and June 2031.
+   See Part D.
 
 5. **Payslip bucket privacy.** ✅ Fixed: the `payslips` bucket is now **private** with
    company-folder-scoped storage policies, and the app shares payslips via **7-day
@@ -218,6 +222,7 @@ private, and corrects the statutory math. Deploy it as one unit in this order.
 | `...100006` | adds `companies.settings` (per-company statutory/overtime config) + admin update policy |
 | `...100007` | `restore_user_backup(jsonb)` transactional, column-whitelisted restore function |
 | `20261211100001` | adds `employees.deleted` (soft delete, issue #13) and re-creates `restore_user_backup` with `deleted` whitelisted |
+| `20261211100002` | adds `employees.is_foreign_worker` and `employees.skbbk_opted_out` (Lindung 24 Jam) and re-creates `restore_user_backup` with both whitelisted |
 
 ### D2. Ordering constraint (important)
 The bucket migration (`...100004`) changes the storage path to `<companyId>/<id>.pdf` and
@@ -225,9 +230,10 @@ makes the bucket private. **Deploy the migration and the frontend together.** If
 migration lands before the new frontend, payslip uploads (still using the old flat path)
 will be rejected by the new storage policies.
 
-The soft-delete migration (`20261211100001`) must be applied **before** the frontend and
-`payroll-chat` that use it: removing an employee now sets `employees.deleted`, and the AI
-chat filters on it. Without the column, both fail.
+The employee-column migrations (`20261211100001`, `20261211100002`) must be applied
+**before** the frontend and `payroll-chat` that use them: removing an employee sets
+`employees.deleted`, saving one writes the Lindung 24 Jam fields, and the AI chat filters on
+`deleted`. Without the columns, all three fail.
 
 ### D3. New secret
 Set `ALLOWED_ORIGINS` (A6) to your production origin(s), comma-separated. If unset, CORS
@@ -253,11 +259,14 @@ All five changed (shared CORS + hardening). Redeploy `create-user`, `send-paysli
 ### D7. Statutory sign-off
 Verify these official checkpoints (pinned in the reference test) before real payroll:
 
-| Wage | SOCSO emp/er | EPF emp/er | EIS emp/er |
-|------|--------------|------------|------------|
-| RM3,000 | 14.75 / 51.65 | 330 / 390 | 6.00 / 6.00 |
-| RM6,000 | 29.75 / 104.15 | 660 / 720 | 12.00 / 12.00 |
-| > RM6,000 | capped 29.75 / 104.15 | 11% / 12% | capped 12.00 |
+| Wage | SOCSO emp/er | EPF emp/er | EIS emp/er | Lindung 24 Jam (emp) |
+|------|--------------|------------|------------|----------------------|
+| RM3,000 | 14.75 / 51.65 | 330 / 390 | 5.90 / 5.90 | 22.15 |
+| RM6,000 | 29.75 / 104.15 | 660 / 720 | 11.90 / 11.90 | 44.65 |
+| > RM6,000 | capped 29.75 / 104.15 | 11% / 12% | capped 11.90 | capped 44.65 |
+
+Lindung 24 Jam applies to payroll periods from June 2026. Mark foreign workers and
+Malaysian employees who opted out on each employee's record before running payroll.
 
 PCB is a labelled estimate (reliefs applied, but not the cumulative LHDN MTD).
 

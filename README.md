@@ -59,7 +59,7 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for the full deploy checklist.
 
 ## Statutory calculations
 
-Payroll statutory figures (EPF / SOCSO / EIS / PCB) are implemented in
+Payroll statutory figures (EPF / SOCSO / EIS / Lindung 24 Jam / PCB) are implemented in
 `src/domain/payrollEngine.ts` and `src/domain/seedData.ts` with reference-value tests in
 `src/domain/__tests__/`. **Verify these against the official PERKESO / KWSP / LHDN
 schedules before relying on them for statutory filing** — PCB in particular is a labelled

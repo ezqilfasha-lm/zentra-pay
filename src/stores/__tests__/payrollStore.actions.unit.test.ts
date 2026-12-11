@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { createDbEmployeeRow, createDbPayrollRunRow, createDbPayslipRow } from "@/test-utils/testFactories";
 import { defaultStatutoryConfig } from "@/domain/seedData";
+import type { Employee } from "@/domain/types";
 
 type Op = "select" | "insert" | "update" | "delete";
 interface Call { table: string; op: Op; payload?: any }
@@ -132,6 +133,40 @@ describe("createPayrollRun", () => {
   });
 });
 
+describe("Lindung 24 Jam", () => {
+  const skbbkOnSavedPayslip = async (month: number, employee = activeEmployee()) => {
+    usePayrollStore.setState({ employees: [employee] });
+    db.respond = ({ table, op }) =>
+      table === "payroll_runs" && op === "insert" ? { data: createDbPayrollRunRow({ id: "run-1", month }) } : { data: [] };
+
+    await usePayrollStore.getState().createPayrollRun(month, 2026, "comp-test");
+
+    return callsTo("payslips", "insert")[0].payload[0].deductions.skbbkEmployee;
+  };
+
+  it("is deducted on a run for June 2026 or later", async () => {
+    expect(await skbbkOnSavedPayslip(6)).toBe(22.15);
+  });
+
+  it("is not deducted on a run for an earlier month", async () => {
+    expect(await skbbkOnSavedPayslip(5)).toBe(0);
+  });
+
+  it("is not deducted for an employee who opted out", async () => {
+    expect(await skbbkOnSavedPayslip(6, { ...activeEmployee(), skbbkOptedOut: true })).toBe(0);
+  });
+
+  it("saves the employee's foreign-worker and opt-out status", async () => {
+    db.respond = () => ({ data: createDbEmployeeRow({ is_foreign_worker: true }) });
+    const { id, companyId, createdAt, ...newEmployee } = activeEmployee();
+
+    await usePayrollStore.getState().addEmployee({ ...newEmployee, isForeignWorker: true }, "comp-test");
+
+    expect(callsTo("employees", "insert")[0].payload).toMatchObject({ is_foreign_worker: true, skbbk_opted_out: false });
+    expect(usePayrollStore.getState().employees[0].isForeignWorker).toBe(true);
+  });
+});
+
 describe("finalizePayrollRun", () => {
   it("does not mark the run finalized when the update is rejected", async () => {
     usePayrollStore.setState({
@@ -148,7 +183,7 @@ describe("finalizePayrollRun", () => {
 
 describe("company settings", () => {
   it("saves overtime settings without dropping the stored statutory rates", async () => {
-    db.respond = ({ op }) => (op === "select" ? { data: { settings: { statutory: { eisWageCap: 7000 } } } } : {});
+    db.respond = ({ op }) => (op === "select" ? { data: { settings: { statutory: { epfEmployeeRate: 0.09 } } } } : {});
 
     const saved = await usePayrollStore.getState().updateOvertimeSettings(
       { attendanceOvertimeEnabled: true, overtimeHoursThreshold: 9, overtimeRateMultiplier: 2 },
@@ -157,16 +192,16 @@ describe("company settings", () => {
 
     expect(saved).toBe(true);
     expect(callsTo("companies", "update")[0].payload.settings).toEqual({
-      statutory: { eisWageCap: 7000 },
+      statutory: { epfEmployeeRate: 0.09 },
       overtime: { attendanceOvertimeEnabled: true, overtimeHoursThreshold: 9, overtimeRateMultiplier: 2 },
     });
-    expect(usePayrollStore.getState().statutoryConfig).toMatchObject({ eisWageCap: 7000, overtimeHoursThreshold: 9 });
+    expect(usePayrollStore.getState().statutoryConfig).toMatchObject({ epfEmployeeRate: 0.09, overtimeHoursThreshold: 9 });
   });
 
   it("writes nothing when the current settings cannot be read", async () => {
     db.respond = ({ op }) => (op === "select" ? failure : {});
 
-    const saved = await usePayrollStore.getState().updateStatutoryConfig({ eisWageCap: 1 }, "comp-test");
+    const saved = await usePayrollStore.getState().updateStatutoryConfig({ epfEmployeeRate: 0.09 }, "comp-test");
 
     expect(saved).toBe(false);
     expect(callsTo("companies", "update")).toHaveLength(0);
@@ -174,10 +209,10 @@ describe("company settings", () => {
   });
 });
 
-function activeEmployee() {
+function activeEmployee(): Employee {
   return {
     id: "emp-1", companyId: "comp-test", name: "Test Employee", icNumber: "900101-10-1234", position: "Staff",
     taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: 3000, allowances: 0,
-    dateJoined: "2024-01-01", status: "ACTIVE" as const, createdAt: "2024-01-01",
+    dateJoined: "2024-01-01", status: "ACTIVE", createdAt: "2024-01-01",
   };
 }

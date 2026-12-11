@@ -9,6 +9,7 @@ import type {
   PayslipEarnings,
   PayslipDeductions,
   PayslipEmployerContributions,
+  PayrollPeriod,
 } from "@/domain/types";
 
 let idCounter = 0;
@@ -159,6 +160,9 @@ export function createEmployerContributions(
   };
 }
 
+export const SKBBK_PERIOD: PayrollPeriod = { month: 7, year: 2026 };
+export const PRE_SKBBK_PERIOD: PayrollPeriod = { month: 5, year: 2026 };
+
 // ─── StatutoryConfig Factory ─────────────────────────────────────────
 export function createStatutoryConfig(overrides: Partial<StatutoryConfig> = {}): StatutoryConfig {
   return {
@@ -166,9 +170,6 @@ export function createStatutoryConfig(overrides: Partial<StatutoryConfig> = {}):
     epfEmployeeRate: 0.11,
     epfEmployerRate: 0.13,
     epfEmployerRateAbove5k: 0.12,
-    eisEmployeeRate: 0.002,
-    eisEmployerRate: 0.002,
-    eisWageCap: 5000,
     pcbEnabled: true,
     ...overrides,
   };

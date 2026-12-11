@@ -264,7 +264,6 @@ const Settings = () => {
   };
 
   const saveStatutoryRates = async () => {
-    setRatesSaving(true);
     const customRates = {
       epfEmployeeRate: parseFloat(editRates.epfEmployeeRate) / 100,
       epfEmployerRate: parseFloat(editRates.epfEmployerRate) / 100,
@@ -274,20 +273,30 @@ const Settings = () => {
       eisWageCap: parseFloat(editRates.eisWageCap),
       pcbEnabled: editRates.pcbEnabled,
     };
-    await updateStatutoryConfig(customRates, activeCompanyId);
+    const { pcbEnabled, ...numericRates } = customRates;
+    if (Object.values(numericRates).some((rate) => !Number.isFinite(rate) || rate < 0)) {
+      toast.error("Enter a valid, non-negative number for every rate");
+      return;
+    }
+    setRatesSaving(true);
+    const saved = await updateStatutoryConfig(customRates, activeCompanyId);
     setRatesSaving(false);
-    toast.success("Statutory rates updated");
+    if (saved) toast.success("Statutory rates updated");
+    else toast.error("Failed to update statutory rates");
   };
 
   const resetStatutoryRates = async () => {
-    await updateStatutoryConfig(null, activeCompanyId);
+    if (!(await updateStatutoryConfig(null, activeCompanyId))) {
+      toast.error("Failed to reset statutory rates");
+      return;
+    }
     setRatesUnlocked(false);
     toast.success("Statutory rates reset to defaults");
   };
 
   const saveOvertimeSettings = async () => {
     setOvertimeSaving(true);
-    await updateOvertimeSettings(
+    const saved = await updateOvertimeSettings(
       {
         attendanceOvertimeEnabled: overtimeEnabled,
         overtimeHoursThreshold: parseFloat(overtimeThreshold) || 8,
@@ -296,7 +305,8 @@ const Settings = () => {
       activeCompanyId,
     );
     setOvertimeSaving(false);
-    toast.success("Overtime settings saved");
+    if (saved) toast.success("Overtime settings saved");
+    else toast.error("Failed to save overtime settings");
   };
 
   const formatBytes = (bytes: number) => {
@@ -339,8 +349,12 @@ const Settings = () => {
 
   const handleReset = async () => {
     setResetting(true);
-    await resetEmployees(activeCompanyId || "");
+    const cleared = await resetEmployees(activeCompanyId || "");
     setResetting(false);
+    if (!cleared) {
+      toast.error("Failed to clear employee data");
+      return;
+    }
     setResetDialogOpen(false);
     setResetConfirm("");
     toast.success("All employee data has been cleared");

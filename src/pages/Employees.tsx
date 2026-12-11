@@ -119,21 +119,22 @@ const Employees = () => {
     };
 
     setSaving(true);
-    if (editingEmployee) {
-      await updateEmployee(editingEmployee.id, data);
-      toast.success("Employee updated");
-    } else {
-      await addEmployee(data, activeCompanyId!);
-      toast.success("Employee added");
-    }
+    const saved = editingEmployee
+      ? await updateEmployee(editingEmployee.id, data)
+      : await addEmployee(data, activeCompanyId!);
     setSaving(false);
+    if (!saved) {
+      toast.error("Failed to save employee");
+      return;
+    }
+    toast.success(editingEmployee ? "Employee updated" : "Employee added");
     setDialogOpen(false);
     resetForm();
   };
 
   const handleDelete = async (id: string) => {
-    await deleteEmployee(id);
-    toast.success("Employee removed");
+    if (await deleteEmployee(id)) toast.success("Employee removed");
+    else toast.error("Failed to remove employee");
   };
 
   const openPayslipGen = (emp: Employee) => {

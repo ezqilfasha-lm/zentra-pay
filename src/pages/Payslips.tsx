@@ -226,8 +226,8 @@ const Payslips = () => {
   }, [selectedPayslip, emailAddress, companyName, run, ensureSignedUrl]);
 
   const handleFinalize = async () => {
-    await finalizePayrollRun(selectedRun);
-    toast.success("Payroll finalized. Payslips are now locked.");
+    if (await finalizePayrollRun(selectedRun)) toast.success("Payroll finalized. Payslips are now locked.");
+    else toast.error("Failed to finalize payroll");
   };
 
   if (loading && !initialized) {

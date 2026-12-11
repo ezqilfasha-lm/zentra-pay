@@ -50,8 +50,8 @@ const Payroll = () => {
   };
 
   const handleFinalize = async (id: string) => {
-    await finalizePayrollRun(id);
-    toast.success("Payroll run finalized. Payslips are now locked.");
+    if (await finalizePayrollRun(id)) toast.success("Payroll run finalized. Payslips are now locked.");
+    else toast.error("Failed to finalize payroll run");
   };
 
   const sortedRuns = sortRunsNewestFirst(payrollRuns);

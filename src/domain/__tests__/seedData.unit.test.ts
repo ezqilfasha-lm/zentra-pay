@@ -64,18 +64,9 @@ describe("seedData", () => {
   });
 
   describe("perkesoTable", () => {
-    it("has continuous wage bands without gaps", () => {
-      for (let i = 1; i < perkesoTable.length; i++) {
-        const prev = perkesoTable[i - 1];
-        const curr = perkesoTable[i];
-        // Current band min should be just above previous band max
-        expect(curr.minWage).toBeGreaterThan(prev.maxWage - 0.1);
-      }
-    });
-
-    it("covers RM0 to the RM6,000 ceiling in 64 bands", () => {
+    it("has 64 bands ending at the RM6,000 ceiling", () => {
       expect(perkesoTable).toHaveLength(64);
-      expect(perkesoTable[0].minWage).toBe(0);
+      expect(perkesoTable[0].maxWage).toBe(30);
       expect(perkesoTable[63].maxWage).toBe(6000);
     });
 
@@ -83,6 +74,7 @@ describe("seedData", () => {
       for (let i = 1; i < perkesoTable.length; i++) {
         const prev = perkesoTable[i - 1];
         const curr = perkesoTable[i];
+        expect(curr.maxWage).toBeGreaterThan(prev.maxWage);
         expect(curr.socsoEmployee).toBeGreaterThan(prev.socsoEmployee);
         expect(curr.socsoEmployer).toBeGreaterThan(prev.socsoEmployer);
         expect(curr.skbbkEmployee).toBeGreaterThan(prev.skbbkEmployee);

@@ -39,6 +39,7 @@ vi.mock("@/integrations/supabase/client", () => {
       lte: () => builder,
       order: () => builder,
       single: () => Promise.resolve(run()),
+      maybeSingle: () => Promise.resolve(run()),
       then: (resolve: any, reject: any) => Promise.resolve(run()).then(resolve, reject),
     };
     return builder;
@@ -131,6 +132,19 @@ describe("createPayrollRun", () => {
     expect(callsTo("payroll_runs", "delete")).toHaveLength(1);
     expect(usePayrollStore.getState().payrollRuns).toHaveLength(0);
   });
+
+  it("keeps showing the empty run when it could not be removed", async () => {
+    usePayrollStore.setState({ employees: [activeEmployee()] });
+    db.respond = ({ table, op }) => {
+      if (table === "payroll_runs" && op === "insert") return { data: createDbPayrollRunRow({ id: "run-1" }) };
+      return failure;
+    };
+
+    const runId = await usePayrollStore.getState().createPayrollRun(3, 2026, "comp-test");
+
+    expect(runId).toBeNull();
+    expect(usePayrollStore.getState().payrollRuns.map((r) => r.id)).toEqual(["run-1"]);
+  });
 });
 
 describe("Lindung 24 Jam", () => {
@@ -157,7 +171,7 @@ describe("Lindung 24 Jam", () => {
   });
 
   it("saves the employee's foreign-worker and opt-out status", async () => {
-    db.respond = () => ({ data: createDbEmployeeRow({ is_foreign_worker: true }) });
+    db.respond = ({ payload }) => ({ data: createDbEmployeeRow(payload) });
     const { id, companyId, createdAt, ...newEmployee } = activeEmployee();
 
     await usePayrollStore.getState().addEmployee({ ...newEmployee, isForeignWorker: true }, "comp-test");
@@ -183,7 +197,7 @@ describe("finalizePayrollRun", () => {
 
 describe("company settings", () => {
   it("saves overtime settings without dropping the stored statutory rates", async () => {
-    db.respond = ({ op }) => (op === "select" ? { data: { settings: { statutory: { epfEmployeeRate: 0.09 } } } } : {});
+    db.respond = ({ op }) => ({ data: op === "select" ? { settings: { statutory: { epfEmployeeRate: 0.09 } } } : { id: "comp-test" } });
 
     const saved = await usePayrollStore.getState().updateOvertimeSettings(
       { attendanceOvertimeEnabled: true, overtimeHoursThreshold: 9, overtimeRateMultiplier: 2 },
@@ -206,6 +220,26 @@ describe("company settings", () => {
     expect(saved).toBe(false);
     expect(callsTo("companies", "update")).toHaveLength(0);
     expect(usePayrollStore.getState().statutoryConfig).toEqual(defaultStatutoryConfig);
+  });
+
+  it("reports failure when row-level security silently updates no row", async () => {
+    db.respond = ({ op }) => (op === "select" ? { data: { settings: {} } } : { data: null });
+
+    const saved = await usePayrollStore.getState().updateStatutoryConfig({ epfEmployeeRate: 0.09 }, "comp-test");
+
+    expect(saved).toBe(false);
+    expect(usePayrollStore.getState().statutoryConfig).toEqual(defaultStatutoryConfig);
+  });
+
+  it("ignores stored rates that are blank, out of range or no longer used", async () => {
+    db.respond = ({ table }) =>
+      table === "companies"
+        ? { data: { settings: { statutory: { epfEmployeeRate: null, epfEmployerRate: 1.3, epfEmployerRateAbove5k: 0.1, eisWageCap: 5000 } } } }
+        : { data: [] };
+
+    await usePayrollStore.getState().fetchAll("comp-test");
+
+    expect(usePayrollStore.getState().statutoryConfig).toEqual({ ...defaultStatutoryConfig, epfEmployerRateAbove5k: 0.1 });
   });
 });
 

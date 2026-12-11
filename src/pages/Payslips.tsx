@@ -229,6 +229,10 @@ const Payslips = () => {
       setEmailDialogOpen(false);
     } catch (err) {
       toast.dismiss();
+      if (emailStopRequested.current && !emailRequestStarted.current) {
+        toast.info("Email stopped. Nothing was sent.");
+        return;
+      }
       toast.error("Failed to send email. Check your Resend API key.");
       console.error(err);
     } finally {
@@ -297,7 +301,7 @@ const Payslips = () => {
         </div>
 
         {/* Email Dialog */}
-        <Dialog open={emailDialogOpen} onOpenChange={setEmailDialogOpen}>
+        <Dialog open={emailDialogOpen} onOpenChange={(open) => { if (emailStage === "idle") setEmailDialogOpen(open); }}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">

@@ -145,7 +145,7 @@ function resolveAmount(item: CustomPayItem, basicSalary: number): number {
 // whole ringgit (EPF Third Schedule — no sen); above RM20,000 the exact amount (2dp).
 function roundEpf(amount: number, epfWage: number): number {
   if (epfWage <= 20000) {
-    return Math.ceil(amount - 1e-9);
+    return Math.ceil(amount - 1e-9) || 0;
   }
   return Math.round(amount * 100) / 100;
 }
@@ -159,9 +159,8 @@ const SKBBK_START: PayrollPeriod = { month: 6, year: 2026 };
 
 function contributesToSkbbk(employee: Employee, period: PayrollPeriod): boolean {
   const inForce = period.year > SKBBK_START.year || (period.year === SKBBK_START.year && period.month >= SKBBK_START.month);
-  if (!inForce) return false;
-  // Lindung 24 Jam is mandatory for foreign workers; Malaysians are enrolled unless they opted out.
-  return employee.isForeignWorker || !employee.skbbkOptedOut;
+  const mandatory = employee.isForeignWorker;
+  return inForce && (mandatory || !employee.skbbkOptedOut);
 }
 
 // ⚠️ ESTIMATE — improved, but still not the official cumulative LHDN MTD. It annualises

@@ -259,14 +259,15 @@ const Settings = () => {
 
   const saveStatutoryRates = async () => {
     const customRates = {
-      epfEmployeeRate: parseFloat(editRates.epfEmployeeRate) / 100,
-      epfEmployerRate: parseFloat(editRates.epfEmployerRate) / 100,
-      epfEmployerRateAbove5k: parseFloat(editRates.epfEmployerRateAbove5k) / 100,
+      epfEmployeeRate: Number(editRates.epfEmployeeRate) / 100,
+      epfEmployerRate: Number(editRates.epfEmployerRate) / 100,
+      epfEmployerRateAbove5k: Number(editRates.epfEmployerRateAbove5k) / 100,
       pcbEnabled: editRates.pcbEnabled,
     };
     const { pcbEnabled, ...numericRates } = customRates;
-    if (Object.values(numericRates).some((rate) => !Number.isFinite(rate) || rate < 0)) {
-      toast.error("Enter a valid, non-negative number for every rate");
+    const blank = [editRates.epfEmployeeRate, editRates.epfEmployerRate, editRates.epfEmployerRateAbove5k].some((v) => v.trim() === "");
+    if (blank || Object.values(numericRates).some((rate) => !Number.isFinite(rate) || rate < 0 || rate > 1)) {
+      toast.error("Enter a percentage between 0 and 100 for every rate");
       return;
     }
     setRatesSaving(true);

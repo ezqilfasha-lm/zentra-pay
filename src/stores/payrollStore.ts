@@ -18,18 +18,33 @@ interface CompanySettings {
 
 // Merge persisted per-company settings into the effective StatutoryConfig used by
 // the payroll engine (statutory rates + overtime flags live on one object).
+const STATUTORY_RATE_KEYS = ["epfEmployeeRate", "epfEmployerRate", "epfEmployerRateAbove5k"] as const;
+
+function storedStatutoryOverrides(stored: Partial<StatutoryConfig> | null | undefined): Partial<StatutoryConfig> {
+  const overrides: Partial<StatutoryConfig> = {};
+  for (const key of STATUTORY_RATE_KEYS) {
+    const rate = stored?.[key];
+    if (typeof rate === "number" && Number.isFinite(rate) && rate >= 0 && rate <= 1) overrides[key] = rate;
+  }
+  if (typeof stored?.pcbEnabled === "boolean") overrides.pcbEnabled = stored.pcbEnabled;
+  return overrides;
+}
+
 function mergeStatutoryConfig(settings: CompanySettings | null | undefined): StatutoryConfig {
-  const statutory = settings?.statutory || null;
-  const overtime = settings?.overtime || {};
-  return { ...defaultStatutoryConfig, ...(statutory || {}), ...overtime };
+  return { ...defaultStatutoryConfig, ...storedStatutoryOverrides(settings?.statutory), ...(settings?.overtime || {}) };
 }
 
 async function saveCompanySettings(companyId: string, patch: CompanySettings): Promise<CompanySettings | null> {
   const { data: companyRow, error: readError } = await supabase.from("companies").select("settings").eq("id", companyId).single();
   if (readError) return null;
   const newSettings: CompanySettings = { ...((companyRow?.settings as CompanySettings) || {}), ...patch };
-  const { error } = await supabase.from("companies").update({ settings: newSettings as any }).eq("id", companyId);
-  return error ? null : newSettings;
+  const { data: updatedRow, error } = await supabase
+    .from("companies")
+    .update({ settings: newSettings as any })
+    .eq("id", companyId)
+    .select("id")
+    .maybeSingle();
+  return error || !updatedRow ? null : newSettings;
 }
 
 // Sum overtime hours (hours worked beyond the daily threshold) per employee for a
@@ -357,7 +372,8 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
 
     const { data: psData, error: psError } = await supabase.from("payslips").insert(payslipInserts as any).select();
     if (psError) {
-      await supabase.from("payroll_runs").delete().eq("id", newRun.id);
+      const { error: rollbackError } = await supabase.from("payroll_runs").delete().eq("id", newRun.id);
+      if (rollbackError) set((s) => ({ payrollRuns: [...s.payrollRuns, newRun] }));
       return null;
     }
 
@@ -373,12 +389,14 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
   },
 
   finalizePayrollRun: async (id) => {
-    const { error } = await supabase
+    const { data: finalizedRow, error } = await supabase
       .from("payroll_runs")
       .update({ status: "FINALIZED" })
-      .eq("id", id);
+      .eq("id", id)
+      .select("id")
+      .maybeSingle();
 
-    if (error) return false;
+    if (error || !finalizedRow) return false;
     set((s) => ({
       payrollRuns: s.payrollRuns.map((r) =>
         r.id === id ? { ...r, status: "FINALIZED" as const } : r

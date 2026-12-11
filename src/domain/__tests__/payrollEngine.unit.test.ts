@@ -255,6 +255,8 @@ describe("payrollEngine — calculatePayroll", () => {
       const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
       expect(result.grossPay).toBe(0);
       expect(result.netPay).toBe(0);
+      expect(result.deductions).toMatchObject({ epfEmployee: 0, socsoEmployee: 0, eisEmployee: 0, skbbkEmployee: 0, pcb: 0 });
+      expect(result.employerContributions).toEqual({ epfEmployer: 0, socsoEmployer: 0, eisEmployer: 0 });
     });
 
     it("handles employee with no custom items (undefined)", () => {

@@ -68,7 +68,6 @@ export interface StatutoryConfig {
 }
 
 export interface PerkesoWageBand {
-  minWage: number;
   maxWage: number;
   socsoEmployee: number;
   socsoEmployer: number;

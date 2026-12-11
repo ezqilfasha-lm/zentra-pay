@@ -96,6 +96,7 @@ describe("statutory reference values", () => {
 
     it("does not apply to payroll periods before June 2026", () => {
       expect(run(3000, {}, PRE_SKBBK_PERIOD).deductions.skbbkEmployee).toBe(0);
+      expect(run(3000, {}, { month: 12, year: 2025 }).deductions.skbbkEmployee).toBe(0);
       expect(run(3000, {}, { month: 6, year: 2026 }).deductions.skbbkEmployee).toBe(22.15);
       expect(run(3000, {}, { month: 1, year: 2027 }).deductions.skbbkEmployee).toBe(22.15);
     });

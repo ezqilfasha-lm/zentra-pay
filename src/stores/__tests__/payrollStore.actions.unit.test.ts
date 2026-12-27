@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { createDbEmployeeRow, createDbPayrollRunRow, createDbPayslipRow } from "@/test-utils/testFactories";
 import { defaultStatutoryConfig } from "@/domain/seedData";
+import { defaultPayslipDesign } from "@/domain/payslipDesign";
 import type { Employee } from "@/domain/types";
 
 type Op = "select" | "insert" | "update" | "delete";
@@ -170,6 +171,17 @@ describe("Lindung 24 Jam", () => {
     expect(await skbbkOnSavedPayslip(6, { ...activeEmployee(), skbbkOptedOut: true })).toBe(0);
   });
 
+  it("saves the employee's payslip details", async () => {
+    db.respond = ({ payload }) => ({ data: createDbEmployeeRow(payload) });
+    const { id, companyId, createdAt, ...newEmployee } = activeEmployee();
+    const details = { employeeNo: "0002", department: "Clinic", bankName: "Maybank", bankAccount: "112233445566" };
+
+    await usePayrollStore.getState().addEmployee({ ...newEmployee, ...details }, "comp-test");
+
+    expect(callsTo("employees", "insert")[0].payload).toMatchObject({ employee_no: "0002", department: "Clinic", bank_name: "Maybank", bank_account: "112233445566" });
+    expect(usePayrollStore.getState().employees[0]).toMatchObject(details);
+  });
+
   it("saves the employee's foreign-worker and opt-out status", async () => {
     db.respond = ({ payload }) => ({ data: createDbEmployeeRow(payload) });
     const { id, companyId, createdAt, ...newEmployee } = activeEmployee();
@@ -196,6 +208,15 @@ describe("finalizePayrollRun", () => {
 });
 
 describe("company settings", () => {
+  it("saves the payslip design without dropping other settings", async () => {
+    const design = { ...defaultPayslipDesign, template: "simple" as const };
+    db.respond = ({ op }) => ({ data: op === "select" ? { settings: { overtime: { overtimeHoursThreshold: 9 } } } : { id: "comp-test" } });
+
+    expect(await usePayrollStore.getState().updatePayslipDesign(design, "comp-test")).toBe(true);
+    expect(callsTo("companies", "update")[0].payload.settings).toEqual({ overtime: { overtimeHoursThreshold: 9 }, payslip: design });
+    expect(usePayrollStore.getState().payslipDesign).toEqual(design);
+  });
+
   it("saves overtime settings without dropping the stored statutory rates", async () => {
     db.respond = ({ op }) => ({ data: op === "select" ? { settings: { statutory: { epfEmployeeRate: 0.09 } } } : { id: "comp-test" } });
 

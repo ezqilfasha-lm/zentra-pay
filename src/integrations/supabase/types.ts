@@ -201,6 +201,8 @@ export type Database = {
       employees: {
         Row: {
           allowances: number
+          bank_account: string
+          bank_name: string
           basic_salary: number
           company_id: string | null
           created_at: string
@@ -208,8 +210,10 @@ export type Database = {
           custom_role_id: string | null
           date_joined: string | null
           deleted: boolean
+          department: string
           eis_number: string
           email: string | null
+          employee_no: string
           epf_number: string
           ic_number: string
           id: string
@@ -225,6 +229,8 @@ export type Database = {
         }
         Insert: {
           allowances?: number
+          bank_account?: string
+          bank_name?: string
           basic_salary?: number
           company_id?: string | null
           created_at?: string
@@ -232,8 +238,10 @@ export type Database = {
           custom_role_id?: string | null
           date_joined?: string | null
           deleted?: boolean
+          department?: string
           eis_number?: string
           email?: string | null
+          employee_no?: string
           epf_number?: string
           ic_number: string
           id?: string
@@ -249,6 +257,8 @@ export type Database = {
         }
         Update: {
           allowances?: number
+          bank_account?: string
+          bank_name?: string
           basic_salary?: number
           company_id?: string | null
           created_at?: string
@@ -256,8 +266,10 @@ export type Database = {
           custom_role_id?: string | null
           date_joined?: string | null
           deleted?: boolean
+          department?: string
           eis_number?: string
           email?: string | null
+          employee_no?: string
           epf_number?: string
           ic_number?: string
           id?: string

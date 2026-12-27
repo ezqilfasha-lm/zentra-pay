@@ -22,6 +22,7 @@ import { AlertTriangle, Save, Trash2, Loader2, Download, Database, RefreshCw, Up
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PayslipDesignSettings } from "@/components/PayslipDesignSettings";
 import { RolesPermissions } from "@/components/RolesPermissions";
 
 interface Backup {
@@ -528,6 +529,8 @@ const Settings = () => {
             </DialogContent>
           </Dialog>
         </div>
+
+        <PayslipDesignSettings companyId={activeCompanyId} />
 
         {/* Roles & Permissions */}
         <RolesPermissions />

@@ -51,6 +51,10 @@ export interface Employee {
   isForeignWorker?: boolean;
   skbbkOptedOut?: boolean;
   customPayItems?: CustomPayItem[];
+  employeeNo?: string;
+  department?: string;
+  bankName?: string;
+  bankAccount?: string;
   createdAt: string;
 }
 

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { Employee, PayrollRun, Payslip, StatutoryConfig, CustomPayItem } from "@/domain/types";
 import { defaultStatutoryConfig, perkesoTable } from "@/domain/seedData";
+import { defaultPayslipDesign, parsePayslipDesign, type PayslipDesign } from "@/domain/payslipDesign";
 import { calculatePayroll } from "@/domain/payrollEngine";
 import { computeOvertimePay } from "@/domain/overtime";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,6 +15,7 @@ interface OvertimeSettings {
 interface CompanySettings {
   statutory?: Partial<StatutoryConfig> | null;
   overtime?: Partial<OvertimeSettings>;
+  payslip?: PayslipDesign;
 }
 
 // Merge persisted per-company settings into the effective StatutoryConfig used by
@@ -95,6 +97,10 @@ function dbToEmployee(row: any): Employee {
     isForeignWorker: row.is_foreign_worker || false,
     skbbkOptedOut: row.skbbk_opted_out || false,
     customPayItems: row.custom_pay_items as CustomPayItem[] | undefined,
+    employeeNo: row.employee_no || "",
+    department: row.department || "",
+    bankName: row.bank_name || "",
+    bankAccount: row.bank_account || "",
     createdAt: row.created_at,
   };
 }
@@ -134,11 +140,13 @@ interface PayrollStore {
   payrollRuns: PayrollRun[];
   payslips: Payslip[];
   statutoryConfig: StatutoryConfig;
+  payslipDesign: PayslipDesign;
   loading: boolean;
   initialized: boolean;
 
   updateStatutoryConfig: (customRates: Partial<StatutoryConfig> | null, companyId: string | null) => Promise<boolean>;
   updateOvertimeSettings: (overtime: OvertimeSettings, companyId: string | null) => Promise<boolean>;
+  updatePayslipDesign: (design: PayslipDesign, companyId: string | null) => Promise<boolean>;
 
   fetchAll: (companyId?: string | null) => Promise<void>;
   addEmployee: (emp: Omit<Employee, "id" | "companyId" | "createdAt">, companyId: string) => Promise<boolean>;
@@ -160,6 +168,7 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
   payrollRuns: [],
   payslips: [],
   statutoryConfig: defaultStatutoryConfig,
+  payslipDesign: defaultPayslipDesign,
   loading: false,
   initialized: false,
 
@@ -176,6 +185,14 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     const saved = await saveCompanySettings(companyId, { overtime });
     if (!saved) return false;
     set({ statutoryConfig: mergeStatutoryConfig(saved) });
+    return true;
+  },
+
+  updatePayslipDesign: async (design, companyId) => {
+    if (!companyId) return false;
+    const saved = await saveCompanySettings(companyId, { payslip: design });
+    if (!saved) return false;
+    set({ payslipDesign: parsePayslipDesign(saved.payslip) });
     return true;
   },
 
@@ -227,6 +244,7 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
       companyRegistration: company?.registration_number || "",
       companyAddress: company?.address || "",
       statutoryConfig,
+      payslipDesign: parsePayslipDesign((company?.settings as CompanySettings | undefined)?.payslip),
       loading: false, initialized: true,
     });
   },
@@ -253,6 +271,10 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
       is_foreign_worker: emp.isForeignWorker || false,
       skbbk_opted_out: emp.skbbkOptedOut || false,
       custom_pay_items: (emp.customPayItems || []) as any,
+      employee_no: emp.employeeNo || "",
+      department: emp.department || "",
+      bank_name: emp.bankName || "",
+      bank_account: emp.bankAccount || "",
     } as any).select().single();
 
     if (error || !data) return false;
@@ -278,6 +300,10 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     if (updates.isForeignWorker !== undefined) dbUpdates.is_foreign_worker = updates.isForeignWorker;
     if (updates.skbbkOptedOut !== undefined) dbUpdates.skbbk_opted_out = updates.skbbkOptedOut;
     if (updates.customPayItems !== undefined) dbUpdates.custom_pay_items = updates.customPayItems;
+    if (updates.employeeNo !== undefined) dbUpdates.employee_no = updates.employeeNo;
+    if (updates.department !== undefined) dbUpdates.department = updates.department;
+    if (updates.bankName !== undefined) dbUpdates.bank_name = updates.bankName;
+    if (updates.bankAccount !== undefined) dbUpdates.bank_account = updates.bankAccount;
 
     const { data, error } = await supabase.from("employees").update(dbUpdates).eq("id", id).select().single();
 

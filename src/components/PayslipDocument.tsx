@@ -23,47 +23,10 @@ export function PayslipDocument({ payslip, month, year, shareUrl, companyName = 
   const skbbk = payslip.deductions.skbbkEmployee ?? 0;
 
   useEffect(() => {
-    // If a share URL is provided, QR encodes that URL for direct PDF download
-    // Otherwise, fall back to encoding payslip summary text
-    const qrContent = shareUrl || [
-      `PAYSLIP — ${monthNames[month]} ${year}`,
-      `Ref: ${payslip.id}`,
-      ``,
-      `Company: ${companyName}`,
-      `Reg: ${companyRegistration}`,
-      ``,
-      `Employee: ${emp?.name}`,
-      `IC: ${emp?.icNumber}`,
-      `Position: ${position}`,
-      `EPF No: ${emp?.epfNumber}`,
-      ``,
-      `--- EARNINGS ---`,
-      `Basic Salary: RM ${payslip.earnings.basicSalary.toFixed(2)}`,
-      payslip.earnings.allowances > 0 ? `Allowances: RM ${payslip.earnings.allowances.toFixed(2)}` : '',
-      payslip.earnings.overtime > 0 ? `Overtime: RM ${payslip.earnings.overtime.toFixed(2)}` : '',
-      payslip.earnings.bonus > 0 ? `Bonus: RM ${payslip.earnings.bonus.toFixed(2)}` : '',
-      payslip.earnings.commissions > 0 ? `Commissions: RM ${payslip.earnings.commissions.toFixed(2)}` : '',
-      `Gross Pay: RM ${payslip.grossPay.toFixed(2)}`,
-      ``,
-      `--- DEDUCTIONS ---`,
-      `EPF (11%): RM ${payslip.deductions.epfEmployee.toFixed(2)}`,
-      `SOCSO: RM ${payslip.deductions.socsoEmployee.toFixed(2)}`,
-      `EIS: RM ${payslip.deductions.eisEmployee.toFixed(2)}`,
-      skbbk > 0 ? `Lindung 24 Jam (SKBBK): RM ${skbbk.toFixed(2)}` : '',
-      payslip.deductions.pcb > 0 ? `PCB/Tax (estimate): RM ${payslip.deductions.pcb.toFixed(2)}` : '',
-      `Total Deductions: RM ${payslip.totalDeductions.toFixed(2)}`,
-      ``,
-      `NET PAY: RM ${payslip.netPay.toFixed(2)}`,
-    ].filter(Boolean).join('\n');
-
-    QRCode.toDataURL(qrContent, { width: 200, margin: 1, errorCorrectionLevel: shareUrl ? "M" : "L" }).then(setQrUrl).catch(() => {
-      const compact = [
-        `${emp?.name} | ${monthNames[month]} ${year}`,
-        `Net: RM ${payslip.netPay.toFixed(2)}`,
-      ].join('\n');
-      QRCode.toDataURL(compact, { width: 200, margin: 1 }).then(setQrUrl);
-    });
-  }, [payslip, month, year, companyName, companyRegistration, emp, position, skbbk, shareUrl]);
+    QRCode.toDataURL(shareUrl || `Payslip ref: ${payslip.id}`, { width: 400, margin: 1, errorCorrectionLevel: "L" })
+      .then(setQrUrl)
+      .catch(() => setQrUrl(""));
+  }, [payslip.id, shareUrl]);
 
   return (
     <div style={{ width: 794, padding: 40, backgroundColor: "#ffffff", fontFamily: "Inter, system-ui, sans-serif", color: "#1a1a2e" }}>
@@ -102,6 +65,10 @@ export function PayslipDocument({ payslip, month, year, shareUrl, companyName = 
         <div>
           <p style={{ fontSize: 10, color: "#888", margin: 0, textTransform: "uppercase", letterSpacing: 1 }}>SOCSO No.</p>
           <p style={{ fontSize: 13, fontFamily: "JetBrains Mono, monospace", margin: "2px 0 0" }}>{emp?.socsoNumber}</p>
+        </div>
+        <div>
+          <p style={{ fontSize: 10, color: "#888", margin: 0, textTransform: "uppercase", letterSpacing: 1 }}>Tax No.</p>
+          <p style={{ fontSize: 13, fontFamily: "JetBrains Mono, monospace", margin: "2px 0 0" }}>{emp?.taxNumber}</p>
         </div>
       </div>
 
@@ -204,7 +171,8 @@ export function PayslipDocument({ payslip, month, year, shareUrl, companyName = 
       <div style={{ borderTop: "1px solid #eee", paddingTop: 12 }}>
         <p style={{ fontSize: 9, color: "#aaa", margin: 0, textAlign: "center" }}>
           This is a computer-generated payslip and does not require a signature. For queries, contact HR at {companyName}.
-          Generated on {new Date().toLocaleDateString("en-MY")}. Scan QR code to view payslip data.
+          Generated on {new Date().toLocaleDateString("en-MY")}.{" "}
+          {shareUrl ? "Scan QR code to download this payslip." : "The QR code holds the payslip reference."}
         </p>
       </div>
     </div>

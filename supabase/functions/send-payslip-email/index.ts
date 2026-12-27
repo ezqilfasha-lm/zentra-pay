@@ -175,7 +175,7 @@ Deno.serve(async (req) => {
               </table>
 
               <p style="margin:24px 0 0;color:#888;font-size:12px;line-height:1.5;text-align:center;">
-                You can also scan the QR code on your payslip to download the PDF directly on your mobile device.
+                This link works for 7 days.
               </p>
 
               <!-- Divider -->

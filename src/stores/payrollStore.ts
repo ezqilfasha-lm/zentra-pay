@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { Employee, PayrollRun, Payslip, StatutoryConfig, CustomPayItem } from "@/domain/types";
 import { defaultStatutoryConfig, perkesoTable } from "@/domain/seedData";
 import { calculatePayroll } from "@/domain/payrollEngine";
-import { computeOvertimePay } from "@/domain/overtime";
+import { computeOvertimePay, sumDailyOvertimeHours } from "@/domain/overtime";
 import { supabase } from "@/integrations/supabase/client";
 
 // Per-company settings persisted in companies.settings (jsonb).
@@ -47,9 +47,6 @@ async function saveCompanySettings(companyId: string, patch: CompanySettings): P
   return error || !updatedRow ? null : newSettings;
 }
 
-// Sum overtime hours (hours worked beyond the daily threshold) per employee for a
-// month, from attendance logs. Shared by the full-run and single-employee paths so
-// both compute overtime consistently.
 async function fetchEmployeeOvertimeHours(
   companyId: string,
   month: number,
@@ -60,18 +57,17 @@ async function fetchEmployeeOvertimeHours(
   const endDate = new Date(year, month, 0, 23, 59, 59);
   const { data } = await supabase
     .from("attendance_logs")
-    .select("employee_id, total_hours")
+    .select("employee_id, clock_in, total_hours")
     .eq("company_id", companyId)
     .gte("clock_in", startDate.toISOString())
     .lte("clock_in", endDate.toISOString());
 
-  const map = new Map<string, number>();
-  (data || []).forEach((log: { employee_id: string; total_hours: number | null }) => {
-    const hours = Number(log.total_hours) || 0;
-    const overtime = Math.max(0, hours - threshold);
-    map.set(log.employee_id, (map.get(log.employee_id) || 0) + overtime);
-  });
-  return map;
+  const sessions = (data || []).map((log: { employee_id: string; clock_in: string; total_hours: number | null }) => ({
+    employeeId: log.employee_id,
+    clockIn: log.clock_in,
+    hours: Number(log.total_hours) || 0,
+  }));
+  return sumDailyOvertimeHours(sessions, threshold);
 }
 
 // DB row <-> domain mappers

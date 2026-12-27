@@ -147,6 +147,30 @@ describe("createPayrollRun", () => {
   });
 });
 
+describe("attendance overtime", () => {
+  it("pays overtime for a day split by a break, without EPF on it", async () => {
+    const employee = { ...activeEmployee(), basicSalary: 5200 };
+    const attendance = [
+      { employee_id: employee.id, clock_in: "2026-11-02T08:30:00", total_hours: 4.5 },
+      { employee_id: employee.id, clock_in: "2026-11-02T14:15:00", total_hours: 7.75 },
+    ];
+    usePayrollStore.setState({
+      employees: [employee],
+      statutoryConfig: { ...defaultStatutoryConfig, attendanceOvertimeEnabled: true, overtimeHoursThreshold: 8, overtimeRateMultiplier: 1.5 },
+    });
+    db.respond = ({ table, op }) => {
+      if (table === "attendance_logs") return { data: attendance };
+      return table === "payroll_runs" && op === "insert" ? { data: createDbPayrollRunRow({ id: "run-1", month: 11 }) } : { data: [] };
+    };
+
+    await usePayrollStore.getState().createPayrollRun(11, 2026, "comp-test");
+
+    const [payslip] = callsTo("payslips", "insert")[0].payload;
+    expect(payslip.earnings.overtime).toBe(159.38);
+    expect(payslip.deductions.epfEmployee).toBe(572);
+  });
+});
+
 describe("Lindung 24 Jam", () => {
   const skbbkOnSavedPayslip = async (month: number, employee = activeEmployee()) => {
     usePayrollStore.setState({ employees: [employee] });

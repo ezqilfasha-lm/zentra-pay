@@ -76,15 +76,15 @@ export function calculatePayroll(
   // Total gross includes all custom earnings
   const grossPay = baseGross + statutoryCustomEarnings + nonStatutoryCustomEarnings;
 
-  // EPF Calculation — on EPF wages (basic + allowances + OT + bonus + commissions +
-  // statutory-affecting custom earnings), per KWSP's definition of "wages".
+  // EPF wages exclude overtime pay (EPF Act 1991), unlike SOCSO, EIS and PCB.
+  const epfWages = statutoryGross - earnings.overtime;
   // Per the EPF Third Schedule, contributions for wages <= RM20,000 carry no sen and
   // are rounded UP to the next whole ringgit; above RM20,000 the exact percentage
   // applies. (The Third Schedule's RM20 wage-banding is not separately modelled, which
   // is immaterial for whole-ringgit wages — see issue #11.)
-  const epfEmployerRate = statutoryGross <= 5000 ? config.epfEmployerRate : config.epfEmployerRateAbove5k;
-  const epfEmployee = roundEpf(statutoryGross * config.epfEmployeeRate, statutoryGross);
-  const epfEmployer = roundEpf(statutoryGross * epfEmployerRate, statutoryGross);
+  const epfEmployerRate = epfWages <= 5000 ? config.epfEmployerRate : config.epfEmployerRateAbove5k;
+  const epfEmployee = roundEpf(epfWages * config.epfEmployeeRate, epfWages);
+  const epfEmployer = roundEpf(epfWages * epfEmployerRate, epfWages);
 
   const band = findWageBand(statutoryGross, perkesoTable);
   const socsoEmployee = band?.socsoEmployee ?? 0;

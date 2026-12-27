@@ -568,7 +568,7 @@ const Settings = () => {
                     placeholder="8"
                     className="tabular-nums"
                   />
-                  <p className="text-xs text-muted-foreground">Hours worked beyond this are overtime</p>
+                  <p className="text-xs text-muted-foreground">Hours worked in a day beyond this are overtime. Staff should clock out for breaks, or the break counts as work.</p>
                 </div>
                 <div className="space-y-2">
                   <Label>Overtime Rate Multiplier</Label>

@@ -23,7 +23,7 @@ export function PayslipDocument({ payslip, month, year, shareUrl, companyName = 
   const skbbk = payslip.deductions.skbbkEmployee ?? 0;
 
   useEffect(() => {
-    QRCode.toDataURL(shareUrl || `Payslip ref: ${payslip.id}`, { width: 200, margin: 1 })
+    QRCode.toDataURL(shareUrl || `Payslip ref: ${payslip.id}`, { width: 400, margin: 1, errorCorrectionLevel: "L" })
       .then(setQrUrl)
       .catch(() => setQrUrl(""));
   }, [payslip.id, shareUrl]);

@@ -4,8 +4,9 @@ import { AppLayout } from "@/components/AppLayout";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Download, Share2, Copy, Check, Mail, Send, Loader2, Lock, Square } from "lucide-react";
+import { Download, Share2, Copy, Check, Mail, Send, Loader2, Lock, QrCode, Square } from "lucide-react";
 import { PayslipDocument } from "@/components/PayslipDocument";
+import { PayslipQrDialog } from "@/components/PayslipQrDialog";
 import type { Payslip } from "@/domain/types";
 import { sortRunsNewestFirst } from "@/domain/payrollRunOrder";
 import { payslipEmployeePosition } from "@/domain/payslipEmployee";
@@ -36,8 +37,9 @@ const Payslips = () => {
   const [selectedPayslip, setSelectedPayslip] = useState<Payslip | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
-  const [pdfUploaded, setPdfUploaded] = useState(false);
-  const [shareUrl, setShareUrl] = useState<string | undefined>(undefined);
+  const [shareLink, setShareLink] = useState<{ payslipId: string; url: string } | null>(null);
+  const shareUrl = shareLink && shareLink.payslipId === selectedPayslip?.id ? shareLink.url : undefined;
+  const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [emailDialogOpen, setEmailDialogOpen] = useState(false);
   const [emailAddress, setEmailAddress] = useState("");
   const [emailStage, setEmailStage] = useState<"idle" | "preparing" | "stopping" | "sending">("idle");
@@ -48,7 +50,8 @@ const Payslips = () => {
   const [companyAddress, setCompanyAddress] = useState("");
   const payslipRef = useRef<HTMLDivElement>(null);
 
-  const { activeCompanyId } = useAuth();
+  const { activeCompanyId, role } = useAuth();
+  const canShare = role === "admin" || role === "super_admin";
 
   useEffect(() => {
     fetchAll(activeCompanyId);
@@ -88,10 +91,7 @@ const Payslips = () => {
   const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
 
-  // Each payslip starts with a fresh share state.
   useEffect(() => {
-    setPdfUploaded(false);
-    setShareUrl(undefined);
     setCopiedLink(false);
   }, [selectedPayslip?.id]);
 
@@ -154,8 +154,7 @@ const Payslips = () => {
       if (!blob) throw new Error("Failed to generate");
       const path = await uploadPdf(blob);
       const signed = await createSignedLink(path);
-      setShareUrl(signed);
-      setPdfUploaded(true);
+      setShareLink({ payslipId: selectedPayslip.id, url: signed });
       await navigator.clipboard.writeText(signed);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 3000);
@@ -178,20 +177,28 @@ const Payslips = () => {
     toast.success("Link copied!");
   }, [shareUrl]);
 
-  // Ensure the PDF is uploaded (once) and return a fresh signed URL for it.
   const ensureSignedUrl = useCallback(async (): Promise<string> => {
     if (!selectedPayslip || !payslipRef.current || !activeCompanyId) {
       throw new Error("Payslip not ready");
     }
-    const path = storagePath(activeCompanyId, selectedPayslip.id);
-    if (!pdfUploaded) {
-      const blob = await generatePdfBlob();
-      if (!blob) throw new Error("Failed to generate PDF");
-      await uploadPdf(blob);
-      setPdfUploaded(true);
+    if (shareUrl) return shareUrl;
+    const blob = await generatePdfBlob();
+    if (!blob) throw new Error("Failed to generate PDF");
+    const signed = await createSignedLink(await uploadPdf(blob));
+    setShareLink({ payslipId: selectedPayslip.id, url: signed });
+    return signed;
+  }, [shareUrl, selectedPayslip, activeCompanyId, generatePdfBlob, uploadPdf, createSignedLink]);
+
+  const openQrDialog = useCallback(async () => {
+    setQrDialogOpen(true);
+    try {
+      await ensureSignedUrl();
+    } catch (err) {
+      setQrDialogOpen(false);
+      toast.error("Failed to create the QR code");
+      console.error(err);
     }
-    return createSignedLink(path);
-  }, [pdfUploaded, selectedPayslip, activeCompanyId, generatePdfBlob, uploadPdf, createSignedLink]);
+  }, [ensureSignedUrl]);
 
   const openEmailDialog = useCallback(() => {
     setEmailAddress(selectedPayslip?.employee?.email || "");
@@ -336,24 +343,31 @@ const Payslips = () => {
           {selectedPayslip && (
             <div className="min-w-0 flex-[3_1_520px] space-y-3.5">
               <div className="flex flex-wrap justify-end gap-2.5">
-                {pdfUploaded && (
+                {shareUrl && (
                   <Button variant="outline" onClick={copyShareLink}>
                     {copiedLink ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                     {copiedLink ? "Copied!" : "Copy Link"}
                   </Button>
                 )}
-                <Button variant="outline" onClick={openEmailDialog}>
-                  <Mail className="h-4 w-4" />Email Payslip
-                </Button>
-                <Button variant="outline" onClick={sharePDF} disabled={isUploading}>
-                  <Share2 className="h-4 w-4" />
-                  {isUploading ? "Uploading..." : pdfUploaded ? "Re-share PDF" : "Share PDF"}
-                </Button>
+                {canShare && (
+                  <>
+                    <Button variant="outline" onClick={openEmailDialog}>
+                      <Mail className="h-4 w-4" />Email Payslip
+                    </Button>
+                    <Button variant="outline" onClick={openQrDialog} disabled={run?.status !== "FINALIZED"} title={run?.status !== "FINALIZED" ? "Finalize the payroll first" : undefined}>
+                      <QrCode className="h-4 w-4" />QR Code
+                    </Button>
+                    <Button variant="outline" onClick={sharePDF} disabled={isUploading}>
+                      <Share2 className="h-4 w-4" />
+                      {isUploading ? "Uploading..." : shareUrl ? "Re-share PDF" : "Share PDF"}
+                    </Button>
+                  </>
+                )}
                 <Button onClick={downloadPDF}>
                   <Download className="h-4 w-4" />Download PDF
                 </Button>
               </div>
-              {pdfUploaded && (
+              {shareUrl && (
                 <div className="glass rounded-2xl px-4 py-2.5 text-center text-sm text-muted-foreground">
                   Secure share link created (valid 7 days). Use "Copy Link" or "Email Payslip" to send it.
                 </div>
@@ -368,6 +382,16 @@ const Payslips = () => {
             </div>
           )}
         </div>
+      )}
+
+      {selectedPayslip && (
+        <PayslipQrDialog
+          open={qrDialogOpen}
+          onOpenChange={setQrDialogOpen}
+          url={shareUrl}
+          employeeName={selectedPayslip.employee?.name ?? "Employee"}
+          period={runLabel}
+        />
       )}
 
       {selectedPayslip && (

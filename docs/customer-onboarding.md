@@ -47,7 +47,7 @@ Do it all **in-app, signed in as the vendor super-admin** — no SQL required.
    - the app URL
    - the admin's email and temporary password (share over a secure channel, not plain email)
    - instruction: at login, **pick the company**, sign in, then use **Change Password**
-     (bottom of the sidebar) straight away, so the vendor no longer knows it
+     (account menu, top right) straight away, so the vendor no longer knows it
 5. **Customer runs payroll.** Their admin adds employees and runs payroll, all scoped to
    their company.
 6. **Create any further logins for them.** Only the vendor super-admin can create users, so

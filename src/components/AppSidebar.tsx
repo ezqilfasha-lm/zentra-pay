@@ -1,7 +1,6 @@
 import { LayoutDashboard, Users, Calculator, FileText, Settings, LogOut, ShieldCheck, Building2, Clock, CalendarDays, Megaphone } from "lucide-react";
 import zentraPayLogo from "@/assets/zentrapay-logo.png";
 import { NavLink } from "@/components/NavLink";
-import { ChangePasswordDialog } from "@/components/ChangePasswordDialog";
 import { useLocation } from "react-router-dom";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { useAuth } from "@/contexts/AuthContext";
@@ -168,7 +167,6 @@ export function AppSidebar() {
                 {role === "super_admin" ? "Super Admin" : role}
               </p>
             </div>
-            <ChangePasswordDialog />
             <button
               onClick={signOut}
               className="flex h-10 w-full items-center gap-2 rounded-[14px] px-3.5 text-[13px] font-medium text-accent hover:bg-white/50 transition-colors"

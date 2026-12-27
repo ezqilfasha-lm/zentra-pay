@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { ChangePasswordDialog } from "@/components/ChangePasswordDialog";
+import { AccountMenu } from "@/components/AccountMenu";
 
 const auth = vi.hoisted(() => ({ signInWithPassword: vi.fn(), updateUser: vi.fn() }));
 
@@ -8,8 +8,9 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth } }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1", email: "staff@example.com" } }) }));
 
 function submit(current: string, next: string, confirm = next) {
-  render(<ChangePasswordDialog />);
-  fireEvent.click(screen.getByRole("button", { name: "Change Password" }));
+  render(<AccountMenu />);
+  fireEvent.keyDown(screen.getByRole("button", { name: "My account" }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("menuitem", { name: "Change Password" }));
   fireEvent.change(screen.getByLabelText("Current password"), { target: { value: current } });
   fireEvent.change(screen.getByLabelText("New password"), { target: { value: next } });
   fireEvent.change(screen.getByLabelText("Repeat new password"), { target: { value: confirm } });

@@ -12,9 +12,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
-import { KeyRound, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 const MIN_PASSWORD_LENGTH = 8;
 const emptyForm = { current: "", next: "", confirm: "" };
@@ -27,16 +26,20 @@ function findProblem({ current, next, confirm }: typeof emptyForm): string | nul
   return null;
 }
 
-export function ChangePasswordDialog() {
+interface ChangePasswordDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function ChangePasswordDialog({ open, onOpenChange }: ChangePasswordDialogProps) {
   const { user } = useAuth();
-  const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [problem, setProblem] = useState<string | null>(null);
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (saving) return;
-    setOpen(nextOpen);
+    onOpenChange(nextOpen);
     setForm(emptyForm);
     setProblem(null);
   };
@@ -67,7 +70,7 @@ export function ChangePasswordDialog() {
       const failure = await changePassword();
       setProblem(failure);
       if (failure) return;
-      setOpen(false);
+      onOpenChange(false);
       setForm(emptyForm);
       toast.success("Password changed");
     } catch {
@@ -92,12 +95,6 @@ export function ChangePasswordDialog() {
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        <button className="flex h-10 w-full items-center gap-2 rounded-[14px] px-3.5 text-[13px] font-medium text-foreground hover:bg-white/50 transition-colors">
-          <KeyRound className="h-3.5 w-3.5" />
-          Change Password
-        </button>
-      </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Change Password</DialogTitle>

@@ -1,5 +1,6 @@
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
+import { AccountMenu } from "@/components/AccountMenu";
 import { PayrollAIChat } from "@/components/PayrollAIChat";
 
 interface AppLayoutProps {
@@ -27,7 +28,10 @@ export function AppLayout({ children, title, eyebrow, badge, actions }: AppLayou
                 </div>
               </div>
             </div>
-            {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}
+            <div className="flex flex-wrap items-center gap-2.5">
+              {actions}
+              <AccountMenu />
+            </div>
           </header>
           {children}
         </main>

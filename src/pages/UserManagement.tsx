@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
+import { MODULES, isAdminOnlyModule, type Module } from "@/domain/moduleAccess";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Save, ShieldCheck, Users } from "lucide-react";
@@ -18,8 +19,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-const MODULES = ["employees", "payroll", "payslips", "settings", "attendance", "leave", "announcements"] as const;
-type Module = (typeof MODULES)[number];
 
 const MODULE_LABELS: Record<Module, string> = {
   employees: "Employees",
@@ -272,6 +271,8 @@ export default function UserManagement() {
                         <TableCell key={mod} className="text-center">
                           {u.role === "admin" ? (
                             <Checkbox checked disabled className="opacity-50" />
+                          ) : isAdminOnlyModule(mod) ? (
+                            <Checkbox checked={false} disabled className="opacity-50" title="Admins only" />
                           ) : (
                             <Checkbox
                               checked={u.permissions[mod]}

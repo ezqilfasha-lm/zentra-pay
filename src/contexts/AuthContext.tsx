@@ -1,10 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { isAdminRole, resolveModulePermissions, type ModulePermissions } from "@/domain/moduleAccess";
 import type { User, Session } from "@supabase/supabase-js";
-
-const MODULES = ["employees", "payroll", "payslips", "settings", "attendance", "leave", "announcements"] as const;
-type Module = (typeof MODULES)[number];
-type ModulePermissions = Record<Module, boolean>;
 
 interface Company {
   id: string;
@@ -29,15 +26,7 @@ interface AuthContextType {
   refreshCompanies: () => Promise<void>;
 }
 
-const defaultPermissions: ModulePermissions = {
-  employees: true,
-  payroll: true,
-  payslips: true,
-  settings: true,
-  attendance: true,
-  leave: true,
-  announcements: true,
-};
+const defaultPermissions = resolveModulePermissions(null);
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
@@ -66,8 +55,8 @@ async function fetchRoleAndPermissions(userId: string) {
 
   const role = roleData?.role ?? "user";
 
-  if (role === "super_admin" || role === "admin") {
-    return { role, permissions: { ...defaultPermissions } };
+  if (isAdminRole(role)) {
+    return { role, permissions: resolveModulePermissions(role) };
   }
 
   const { data: perms } = await supabase
@@ -75,14 +64,7 @@ async function fetchRoleAndPermissions(userId: string) {
     .select("module, has_access")
     .eq("user_id", userId);
 
-  const permissions = { ...defaultPermissions };
-  perms?.forEach((p) => {
-    if (MODULES.includes(p.module as Module)) {
-      permissions[p.module as Module] = p.has_access;
-    }
-  });
-
-  return { role, permissions };
+  return { role, permissions: resolveModulePermissions(role, perms ?? []) };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

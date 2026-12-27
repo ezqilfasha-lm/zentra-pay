@@ -5,6 +5,7 @@ export interface MockAuthContext {
   session: any;
   role: string | null;
   loading: boolean;
+  passwordRecovery: boolean;
   modulePermissions: Record<string, boolean>;
   signOut: ReturnType<typeof vi.fn>;
   refreshPermissions: ReturnType<typeof vi.fn>;
@@ -32,6 +33,7 @@ export function createMockAuthContext(overrides: Partial<MockAuthContext> = {}):
     session: { user: { id: "test-user-id" } },
     role: "admin",
     loading: false,
+    passwordRecovery: false,
     modulePermissions: defaultPermissions,
     signOut: vi.fn(),
     refreshPermissions: vi.fn(),

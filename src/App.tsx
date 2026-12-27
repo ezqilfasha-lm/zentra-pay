@@ -19,6 +19,8 @@ const Leave = lazy(() => import("./pages/Leave"));
 const Announcements = lazy(() => import("./pages/Announcements"));
 const UserManagement = lazy(() => import("./pages/UserManagement"));
 const CompanyManagement = lazy(() => import("./pages/CompanyManagement"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const queryClient = new QueryClient();
@@ -33,6 +35,8 @@ const App = () => (
           <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}>
             <Routes>
               <Route path="/login" element={<Login />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
               <Route path="/employees" element={<ProtectedRoute requiredModule="employees"><Employees /></ProtectedRoute>} />
               <Route path="/payroll" element={<ProtectedRoute requiredModule="payroll"><Payroll /></ProtectedRoute>} />

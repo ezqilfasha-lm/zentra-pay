@@ -10,8 +10,12 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ children, allowedRoles, requiredModule }: ProtectedRouteProps) {
-  const { user, role, loading, modulePermissions } = useAuth();
+  const { user, role, loading, passwordRecovery, modulePermissions } = useAuth();
   const navigate = useNavigate();
+
+  if (passwordRecovery) {
+    return <Navigate to="/reset-password" replace />;
+  }
 
   if (loading) {
     return (

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { findNewPasswordProblem, MIN_PASSWORD_LENGTH } from "@/domain/passwordRules";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,15 +16,12 @@ import {
 } from "@/components/ui/dialog";
 import { Loader2 } from "lucide-react";
 
-const MIN_PASSWORD_LENGTH = 8;
 const emptyForm = { current: "", next: "", confirm: "" };
 
 function findProblem({ current, next, confirm }: typeof emptyForm): string | null {
   if (!current || !next || !confirm) return "Please fill in all three fields";
-  if (next.length < MIN_PASSWORD_LENGTH) return `New password must be at least ${MIN_PASSWORD_LENGTH} characters`;
-  if (next !== confirm) return "The new passwords do not match";
   if (next === current) return "Choose a password different from your current one";
-  return null;
+  return findNewPasswordProblem(next, confirm);
 }
 
 interface ChangePasswordDialogProps {

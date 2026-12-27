@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { functionErrorMessage } from "@/lib/functionError";
 
 // The payslips bucket is private (migration 20260725100004). Objects live under a
 // per-company folder and are shared via short-lived signed URLs, not public URLs.
@@ -88,6 +89,8 @@ const Payslips = () => {
 
   const runPayslips = payslips.filter((p) => p.payrollRunId === selectedRun);
   const run = payrollRuns.find((r) => r.id === selectedRun);
+  const isFinalized = run?.status === "FINALIZED";
+  const finalizeFirst = isFinalized ? undefined : "Finalize the payroll first";
   const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const fmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
 
@@ -220,34 +223,26 @@ const Payslips = () => {
       }
       emailRequestStarted.current = true;
       setEmailStage("sending");
-      const { data, error } = await supabase.functions.invoke("send-payslip-email", {
-        body: {
-          employeeName: selectedPayslip.employee?.name,
-          employeeEmail: emailAddress,
-          companyName,
-          payslipMonth: run?.month,
-          payslipYear: run?.year,
-          pdfUrl,
-          netPay: selectedPayslip.netPay,
-        },
+      const { error } = await supabase.functions.invoke("send-payslip-email", {
+        body: { employeeEmail: emailAddress.trim(), pdfUrl },
       });
       if (error) throw error;
-      if (data?.error) throw new Error(data.error);
       toast.dismiss();
       toast.success(`Payslip emailed to ${emailAddress}`);
       setEmailDialogOpen(false);
     } catch (err) {
+      const message = await functionErrorMessage(err, "The email could not be sent. Please try again.");
       toast.dismiss();
       if (emailStopRequested.current && !emailRequestStarted.current) {
         toast.info("Email stopped. Nothing was sent.");
         return;
       }
-      toast.error("Failed to send email. Check your Resend API key.");
+      toast.error(message);
       console.error(err);
     } finally {
       setEmailStage("idle");
     }
-  }, [selectedPayslip, emailAddress, companyName, run, ensureSignedUrl]);
+  }, [selectedPayslip, emailAddress, ensureSignedUrl]);
 
   const stopPayslipEmail = () => {
     if (emailRequestStarted.current) return;
@@ -351,10 +346,10 @@ const Payslips = () => {
                 )}
                 {canShare && (
                   <>
-                    <Button variant="outline" onClick={openEmailDialog}>
+                    <Button variant="outline" onClick={openEmailDialog} disabled={!isFinalized} title={finalizeFirst}>
                       <Mail className="h-4 w-4" />Email Payslip
                     </Button>
-                    <Button variant="outline" onClick={openQrDialog} disabled={run?.status !== "FINALIZED"} title={run?.status !== "FINALIZED" ? "Finalize the payroll first" : undefined}>
+                    <Button variant="outline" onClick={openQrDialog} disabled={!isFinalized} title={finalizeFirst}>
                       <QrCode className="h-4 w-4" />QR Code
                     </Button>
                     <Button variant="outline" onClick={sharePDF} disabled={isUploading}>
@@ -428,6 +423,7 @@ const Payslips = () => {
                   <li>A professional message from {companyName}</li>
                   <li>Net salary amount highlighted</li>
                   <li>A button to view & download the PDF payslip</li>
+                  <li>Replies go to your email address</li>
                 </ul>
               </div>
             </div>

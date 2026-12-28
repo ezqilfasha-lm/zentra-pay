@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({ invoke: vi.fn(), or: vi.fn(), error: vi.fn(), 
 vi.mock("sonner", () => ({ toast: { error: mocks.error, success: mocks.success, info: vi.fn() } }));
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock("@/components/RolesPermissions", () => ({ RolesPermissions: () => null }));
+vi.mock("@/components/PayslipDesignSettings", () => ({ PayslipDesignSettings: () => null }));
 vi.mock("@/contexts/AuthContext", () => {
   const auth = { user: { id: "u1", email: "admin@example.com" }, activeCompanyId: "a", isSuperAdmin: true };
   return { useAuth: () => auth };

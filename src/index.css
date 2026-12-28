@@ -135,3 +135,9 @@
     @apply border-b border-foreground/10;
   }
 }
+
+/* html2canvas measures text with this 1px image; Tailwind's block images make it draw PDF text too low. */
+img[src^="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP"] {
+  display: inline !important;
+  vertical-align: baseline;
+}

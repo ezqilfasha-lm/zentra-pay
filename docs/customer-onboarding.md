@@ -43,6 +43,8 @@ Do it all **in-app, signed in as the vendor super-admin** — no SQL required.
 3. **(Optional) Pre-set statutory config.** If the customer wants custom EPF/EIS overrides
    or attendance-based overtime from day one, set it in Settings while scoped to their
    company. Otherwise their admin configures it later.
+   Settings → Payslip Design holds their payslip template, colour and logo. Get their
+   permission before using their logo.
 4. **Hand over access:**
    - the app URL
    - the admin's email and temporary password (share over a secure channel, not plain email)

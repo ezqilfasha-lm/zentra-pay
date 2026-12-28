@@ -1,34 +1,55 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { PayslipDocument } from "@/components/PayslipDocument";
+import { defaultPayslipDesign, PAYSLIP_TEMPLATES, type PayslipDesign } from "@/domain/payslipDesign";
 import { generateDemoPayroll } from "@/domain/seedData";
+import type { Employee } from "@/domain/types";
 
-const toDataURL = vi.hoisted(() => vi.fn());
-vi.mock("qrcode", () => ({ default: { toDataURL } }));
+const demo = generateDemoPayroll().payslips[0];
+const LOGO = "data:image/png;base64,AAAA";
 
-const payslip = generateDemoPayroll().payslips[0];
+function show(design: Partial<PayslipDesign> = {}, employee: Partial<Employee> = {}) {
+  const payslip = { ...demo, employee: { ...demo.employee!, ...employee } };
+  return render(
+    <PayslipDocument payslip={payslip} month={3} year={2026} companyName="Demo Clinic" design={{ ...defaultPayslipDesign, ...design }} />,
+  );
+}
 
-describe("PayslipDocument", () => {
-  beforeEach(() => toDataURL.mockReset().mockResolvedValue("data:image/png;base64,"));
-
-  it("puts only the payslip reference in the QR code", async () => {
-    render(<PayslipDocument payslip={payslip} month={11} year={2026} companyName="Demo Clinic" />);
-    await screen.findByAltText("QR");
-    expect(toDataURL.mock.calls.map(([content]) => content)).toEqual([`Payslip ref: ${payslip.id}`]);
-    expect(screen.getByText(/QR code holds the payslip reference/)).toBeInTheDocument();
+describe.each(PAYSLIP_TEMPLATES)("$name payslip", ({ id: template }) => {
+  it("shows the same employee, totals and statutory lines", () => {
+    const { container } = show({ template });
+    for (const text of ["Demo Clinic", "March 2026", "Dr. Siti Aminah", "SG10234567080", "10,000.00", "1,100.00", demo.id]) {
+      expect(container).toHaveTextContent(text);
+    }
+    const net = demo.netPay.toLocaleString("en-MY", { minimumFractionDigits: 2 });
+    expect(container).toHaveTextContent(`RM ${net}`);
   });
 
-  it("puts the download link in the QR code once the payslip is shared", async () => {
-    render(<PayslipDocument payslip={payslip} month={11} year={2026} shareUrl="https://example.com/p" />);
-    await screen.findByAltText("QR");
-    expect(toDataURL.mock.calls.map(([content]) => content)).toEqual(["https://example.com/p"]);
-    expect(screen.getByText(/Scan QR code to download this payslip/)).toBeInTheDocument();
+  it("shows the total employer cost only when switched on", () => {
+    const { unmount } = show({ template });
+    expect(screen.queryByText("Total employer cost")).not.toBeInTheDocument();
+    unmount();
+    show({ template, showEmployerCost: true });
+    expect(screen.getByText("Total employer cost")).toBeInTheDocument();
   });
 
-  it("shows the employee's tax number", async () => {
-    render(<PayslipDocument payslip={payslip} month={11} year={2026} />);
-    await screen.findByAltText("QR");
-    expect(screen.getByText("Tax No.")).toBeInTheDocument();
-    expect(screen.getByText("SG10234567080")).toBeInTheDocument();
+  it("shows the company logo", () => {
+    const { container } = show({ template, logo: LOGO });
+    expect(container.querySelector("img")).toHaveAttribute("src", LOGO);
+  });
+});
+
+describe("Classic payslip", () => {
+  it("shows only the last four digits of the bank account", () => {
+    const { container } = show({}, { bankName: "Maybank", bankAccount: "112233445566" });
+    expect(screen.getByText("Paid to: Maybank account ending 5566")).toBeInTheDocument();
+    expect(container).not.toHaveTextContent("112233445566");
+  });
+
+  it("leaves out details the employee does not have", () => {
+    show({}, { employeeNo: "0002", department: "" });
+    expect(screen.getByText("0002")).toBeInTheDocument();
+    expect(screen.queryByText("Department")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Paid to/)).not.toBeInTheDocument();
   });
 });

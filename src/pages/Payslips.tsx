@@ -4,11 +4,11 @@ import { AppLayout } from "@/components/AppLayout";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Download, Share2, Copy, Check, Mail, Send, Loader2, Lock, QrCode, Square } from "lucide-react";
+import { Download, Share2, Copy, Check, Mail, Send, Loader2, Lock, Square } from "lucide-react";
 import { PayslipDocument } from "@/components/PayslipDocument";
-import { PayslipQrDialog } from "@/components/PayslipQrDialog";
 import type { Payslip } from "@/domain/types";
 import { sortRunsNewestFirst } from "@/domain/payrollRunOrder";
+import { yearToDate } from "@/domain/payslipLines";
 import { payslipEmployeePosition } from "@/domain/payslipEmployee";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import html2canvas from "html2canvas";
@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { fitToPage } from "@/lib/fitToPage";
 import { functionErrorMessage } from "@/lib/functionError";
 
 // The payslips bucket is private (migration 20260725100004). Objects live under a
@@ -32,7 +33,7 @@ function storagePath(companyId: string, payslipId: string) {
 }
 
 const Payslips = () => {
-  const { payrollRuns, payslips, fetchAll, finalizePayrollRun, initialized, loading } = usePayrollStore();
+  const { payrollRuns, payslips, payslipDesign, fetchAll, finalizePayrollRun, initialized, loading } = usePayrollStore();
   const [searchParams] = useSearchParams();
   const [selectedRun, setSelectedRun] = useState("");
   const [selectedPayslip, setSelectedPayslip] = useState<Payslip | null>(null);
@@ -40,7 +41,6 @@ const Payslips = () => {
   const [copiedLink, setCopiedLink] = useState(false);
   const [shareLink, setShareLink] = useState<{ payslipId: string; url: string } | null>(null);
   const shareUrl = shareLink && shareLink.payslipId === selectedPayslip?.id ? shareLink.url : undefined;
-  const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [emailDialogOpen, setEmailDialogOpen] = useState(false);
   const [emailAddress, setEmailAddress] = useState("");
   const [emailStage, setEmailStage] = useState<"idle" | "preparing" | "stopping" | "sending">("idle");
@@ -89,6 +89,10 @@ const Payslips = () => {
 
   const runPayslips = payslips.filter((p) => p.payrollRunId === selectedRun);
   const run = payrollRuns.find((r) => r.id === selectedRun);
+  const selectedYearToDate = useMemo(
+    () => (selectedPayslip ? yearToDate(selectedPayslip, payslips, payrollRuns) : null),
+    [selectedPayslip, payslips, payrollRuns],
+  );
   const isFinalized = run?.status === "FINALIZED";
   const finalizeFirst = isFinalized ? undefined : "Finalize the payroll first";
   const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -103,9 +107,9 @@ const Payslips = () => {
     const canvas = await html2canvas(payslipRef.current, { scale: 2, useCORS: true, backgroundColor: "#ffffff" });
     const imgData = canvas.toDataURL("image/png");
     const pdf = new jsPDF({ orientation: "p", unit: "mm", format: "a4", compress: true });
-    const pdfWidth = pdf.internal.pageSize.getWidth();
-    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-    pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight, undefined, "FAST");
+    const { pageSize } = pdf.internal;
+    const { x, width, height } = fitToPage(canvas, { width: pageSize.getWidth(), height: pageSize.getHeight() });
+    pdf.addImage(imgData, "PNG", x, 0, width, height, undefined, "FAST");
     return pdf.output("blob");
   }, []);
 
@@ -191,17 +195,6 @@ const Payslips = () => {
     setShareLink({ payslipId: selectedPayslip.id, url: signed });
     return signed;
   }, [shareUrl, selectedPayslip, activeCompanyId, generatePdfBlob, uploadPdf, createSignedLink]);
-
-  const openQrDialog = useCallback(async () => {
-    setQrDialogOpen(true);
-    try {
-      await ensureSignedUrl();
-    } catch (err) {
-      setQrDialogOpen(false);
-      toast.error("Failed to create the QR code");
-      console.error(err);
-    }
-  }, [ensureSignedUrl]);
 
   const openEmailDialog = useCallback(() => {
     setEmailAddress(selectedPayslip?.employee?.email || "");
@@ -349,9 +342,6 @@ const Payslips = () => {
                     <Button variant="outline" onClick={openEmailDialog} disabled={!isFinalized} title={finalizeFirst}>
                       <Mail className="h-4 w-4" />Email Payslip
                     </Button>
-                    <Button variant="outline" onClick={openQrDialog} disabled={!isFinalized} title={finalizeFirst}>
-                      <QrCode className="h-4 w-4" />QR Code
-                    </Button>
                     <Button variant="outline" onClick={sharePDF} disabled={isUploading}>
                       <Share2 className="h-4 w-4" />
                       {isUploading ? "Uploading..." : shareUrl ? "Re-share PDF" : "Share PDF"}
@@ -370,23 +360,13 @@ const Payslips = () => {
               <div className="glass overflow-x-auto rounded-[28px] p-3">
                 <div className="mx-auto w-fit overflow-hidden rounded-[18px]">
                   <div ref={payslipRef}>
-                  <PayslipDocument payslip={selectedPayslip} month={run?.month || 0} year={run?.year || 0} shareUrl={shareUrl} companyName={companyName} companyRegistration={companyRegistration} companyAddress={companyAddress} />
+                  <PayslipDocument payslip={selectedPayslip} month={run?.month || 0} year={run?.year || 0} design={payslipDesign} yearToDate={selectedYearToDate} companyName={companyName} companyRegistration={companyRegistration} companyAddress={companyAddress} />
                   </div>
                 </div>
               </div>
             </div>
           )}
         </div>
-      )}
-
-      {selectedPayslip && (
-        <PayslipQrDialog
-          open={qrDialogOpen}
-          onOpenChange={setQrDialogOpen}
-          url={shareUrl}
-          employeeName={selectedPayslip.employee?.name ?? "Employee"}
-          period={runLabel}
-        />
       )}
 
       {selectedPayslip && (

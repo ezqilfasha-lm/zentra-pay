@@ -23,9 +23,12 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RolesPermissions } from "@/components/RolesPermissions";
+import { functionErrorMessage } from "@/lib/functionError";
+import { backupProblem } from "../../supabase/functions/_shared/backup";
 
 interface Backup {
   id: string;
+  company_id: string | null;
   file_name: string;
   format: string;
   file_size: number;
@@ -152,34 +155,45 @@ const Settings = () => {
           setProfileName(data?.name || "");
           setProfileLoading(false);
         });
-      fetchBackups();
     }
   }, [user]);
 
-  const fetchBackups = async () => {
+  const latestBackupsRequest = useRef(0);
+  const fetchBackups = useCallback(async () => {
+    const request = ++latestBackupsRequest.current;
+    setBackups([]);
+    if (!activeCompanyId) {
+      setBackupsLoading(false);
+      return;
+    }
     setBackupsLoading(true);
     const { data, error } = await supabase
       .from("backups")
       .select("*")
+      .or(`company_id.eq.${activeCompanyId},company_id.is.null`)
       .order("created_at", { ascending: false })
       .limit(20);
-    if (!error && data) {
-      setBackups(data as Backup[]);
-    }
+    if (request !== latestBackupsRequest.current) return;
+    if (error) toast.error("Failed to load backups");
+    else setBackups(data);
     setBackupsLoading(false);
-  };
+  }, [activeCompanyId]);
+
+  useEffect(() => {
+    fetchBackups();
+  }, [fetchBackups]);
 
   const generateBackup = async () => {
     setGeneratingBackup(true);
     try {
       const { data, error } = await supabase.functions.invoke("generate-backup", {
-        body: { format: backupFormat },
+        body: { format: backupFormat, company_id: activeCompanyId },
       });
       if (error) throw error;
       toast.success(`Backup created: ${data.file_name}`);
       await fetchBackups();
     } catch (err: any) {
-      toast.error(err.message || "Failed to generate backup");
+      toast.error(await functionErrorMessage(err, "Failed to generate backup"));
     }
     setGeneratingBackup(false);
   };
@@ -207,6 +221,7 @@ const Settings = () => {
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     if (!file.name.endsWith(".json")) {
       toast.error("Only JSON backup files are supported for restore");
@@ -215,8 +230,9 @@ const Settings = () => {
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
-      if (!parsed.employees || !parsed.payroll_runs || !parsed.payslips) {
-        toast.error("Invalid backup file format");
+      const problem = backupProblem(parsed, activeCompanyId);
+      if (problem) {
+        toast.error(problem);
         return;
       }
       setRestoreFile(file);
@@ -225,7 +241,6 @@ const Settings = () => {
     } catch {
       toast.error("Failed to parse backup file");
     }
-    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const handleRestore = async () => {
@@ -233,7 +248,7 @@ const Settings = () => {
     setRestoring(true);
     try {
       const { data, error } = await supabase.functions.invoke("restore-backup", {
-        body: { backup: restorePreview },
+        body: { backup: restorePreview, company_id: activeCompanyId },
       });
       if (error) throw error;
       toast.success(
@@ -244,7 +259,7 @@ const Settings = () => {
       setRestorePreview(null);
       fetchAll(activeCompanyId);
     } catch (err: any) {
-      toast.error(err.message || "Failed to restore backup");
+      toast.error(await functionErrorMessage(err, "Failed to restore backup"));
     }
     setRestoring(false);
   };
@@ -386,7 +401,8 @@ const Settings = () => {
             Database Backups
           </h3>
           <p className="text-xs text-muted-foreground mb-4">
-            Generate and download backups of your data. Automatic backups run daily.
+            Generate and download backups of {company.name ? <strong>{company.name}</strong> : "the open company"}. Backups
+            are not automatic, so create one before big changes and keep a copy.
           </p>
 
           <div className="flex flex-wrap items-center gap-3 mb-4">
@@ -399,7 +415,7 @@ const Settings = () => {
                 <SelectItem value="csv">CSV</SelectItem>
               </SelectContent>
             </Select>
-            <Button onClick={generateBackup} size="sm" disabled={generatingBackup}>
+            <Button onClick={generateBackup} size="sm" disabled={generatingBackup || !activeCompanyId}>
               {generatingBackup ? (
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
               ) : (
@@ -435,6 +451,11 @@ const Settings = () => {
                     <Badge variant="secondary" className="text-[10px] uppercase">
                       {backup.format}
                     </Badge>
+                    {!backup.company_id && (
+                      <Badge variant="outline" className="text-[10px]">
+                        Old, cannot be restored
+                      </Badge>
+                    )}
                   </div>
                   <div className="flex items-center gap-1">
                     <Button size="sm" variant="ghost" onClick={() => downloadBackup(backup)}>
@@ -463,10 +484,11 @@ const Settings = () => {
           <div>
             <h4 className="text-sm font-medium text-foreground mb-1">Restore from Backup</h4>
             <p className="text-xs text-muted-foreground mb-3">
-              Upload a previously downloaded JSON backup file to restore your data. This will replace all current data.
+              Upload a previously downloaded JSON backup file to restore {company.name ? <strong>{company.name}</strong> : "the open company"}. This replaces its current
+              employees, payroll runs and payslips. Other companies are not affected.
             </p>
             <input ref={fileInputRef} type="file" accept=".json" onChange={handleFileSelect} className="hidden" />
-            <Button size="sm" variant="outline" onClick={() => fileInputRef.current?.click()}>
+            <Button size="sm" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={companyLoading || !company.name}>
               <Upload className="h-4 w-4 mr-2" />
               Upload Backup File
             </Button>
@@ -493,10 +515,17 @@ const Settings = () => {
               {restorePreview && (
                 <div className="space-y-3">
                   <p className="text-sm text-muted-foreground">
-                    This will <span className="font-semibold text-destructive">replace all current data</span> with the
-                    backup contents:
+                    This will{" "}
+                    <span className="font-semibold text-destructive">
+                      replace all employees, payroll runs and payslips of {company.name}
+                    </span>{" "}
+                    with the backup contents. Employees added after this backup are removed, together with their
+                    attendance and leave records.
                   </p>
                   <div className="bg-muted rounded-lg p-3 text-sm space-y-1">
+                    <p>
+                      <span className="font-medium">Company:</span> {company.name}
+                    </p>
                     <p>
                       <span className="font-medium">File:</span> {restoreFile?.name}
                     </p>
@@ -520,7 +549,7 @@ const Settings = () => {
                     </Button>
                     <Button onClick={handleRestore} disabled={restoring} className="bg-orange-600 hover:bg-orange-700">
                       {restoring && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                      Yes, Restore Data
+                      Yes, Restore {company.name}
                     </Button>
                   </div>
                 </div>

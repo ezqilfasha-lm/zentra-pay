@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { backupFileName, type CompanyBackup } from "../_shared/backup.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 
 // Escape a single CSV cell. Neutralizes spreadsheet formula injection: a cell
@@ -56,51 +57,43 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Service client for data access, explicitly scoped to this user's rows.
-    const adminClient = createClient(supabaseUrl, serviceKey);
-
     const body = await req.json().catch(() => ({}));
     const format: string = body.format === "csv" ? "csv" : "json";
-
-    const [employeesRes, payrollRunsRes, payslipsRes, profileRes] = await Promise.all([
-      adminClient.from("employees").select("*").eq("user_id", user.id),
-      adminClient.from("payroll_runs").select("*").eq("user_id", user.id),
-      adminClient.from("payslips").select("*").eq("user_id", user.id),
-      adminClient.from("profiles").select("*").eq("id", user.id).single(),
-    ]);
-
-    const firstError = employeesRes.error || payrollRunsRes.error || payslipsRes.error || profileRes.error;
-    if (firstError) {
-      throw new Error(`Failed to read data: ${firstError.message}`);
+    const companyId = body.company_id;
+    if (typeof companyId !== "string" || !companyId) {
+      return new Response(JSON.stringify({ error: "Select a company first" }), {
+        status: 400,
+        headers: { ...cors, "Content-Type": "application/json" },
+      });
     }
 
-    const backupData = {
-      exported_at: new Date().toISOString(),
-      profile: profileRes.data,
-      employees: employeesRes.data || [],
-      payroll_runs: payrollRunsRes.data || [],
-      payslips: payslipsRes.data || [],
-    };
+    const { data, error: exportError } = await userClient.rpc("export_company_backup", { _company_id: companyId });
+    if (exportError) {
+      return new Response(JSON.stringify({ error: exportError.message }), {
+        status: 400,
+        headers: { ...cors, "Content-Type": "application/json" },
+      });
+    }
+    const backupData = data as CompanyBackup;
+
+    const adminClient = createClient(supabaseUrl, serviceKey);
 
     let fileContent: string;
-    let fileName: string;
-    const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const fileName = backupFileName(backupData.company_name, backupData.exported_at, format);
 
     if (format === "csv") {
       const sections = [
-        `# ZENTRAPAY BACKUP - ${backupData.exported_at}\n`,
+        `# ZENTRAPAY BACKUP - ${backupData.exported_at} - COMPANY ${backupData.company_id}\n`,
         `\n## EMPLOYEES\n${jsonToCsv(backupData.employees)}`,
         `\n\n## PAYROLL RUNS\n${jsonToCsv(backupData.payroll_runs)}`,
         `\n\n## PAYSLIPS\n${jsonToCsv(backupData.payslips)}`,
       ];
       fileContent = sections.join("");
-      fileName = `backup-${timestamp}.csv`;
     } else {
       fileContent = JSON.stringify(backupData, null, 2);
-      fileName = `backup-${timestamp}.json`;
     }
 
-    const filePath = `${user.id}/${fileName}`;
+    const filePath = `${backupData.company_id}/${fileName}`;
     const bytes = new TextEncoder().encode(fileContent);
     const fileBlob = new Blob([bytes], { type: format === "csv" ? "text/csv" : "application/json" });
 
@@ -114,6 +107,7 @@ Deno.serve(async (req) => {
 
     const { error: insertError } = await adminClient.from("backups").insert({
       user_id: user.id,
+      company_id: backupData.company_id,
       file_name: fileName,
       format,
       file_size: bytes.length,

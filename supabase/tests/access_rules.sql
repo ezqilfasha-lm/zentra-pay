@@ -46,7 +46,7 @@ BEGIN
   (ua,'staff cannot make self admin',format('insert into user_roles(user_id,role) values(%L,''admin'')',ua),-1),
   (ua,'staff cannot switch company',format('update profiles set company_id=%L where id=%L',cb,ua),-1),
   (ua,'spoofed profile email gains nothing','with u as (update profiles set email=''other@t.test'' where id=auth.uid() returning 1) select 1 from employees',1),
-  (ua,'staff cannot use restore','select restore_user_backup(''{}'')',-1),
+  (ua,'staff cannot use restore',format('select restore_company_backup(%L,export_company_backup(%L))',ca,ca),-1),
   (aa,'admin sees own employees only','select 1 from employees',2),
   (aa,'admin sees own payslips only','select 1 from payslips',3),
   (aa,'admin edits own payslips only','update payslips set net_pay=9',3),
@@ -66,15 +66,15 @@ BEGIN
   (aa,'admin cannot announce elsewhere',format('insert into announcements(company_id,title,created_by) values(%L,''x'',%L)',cb,aa),-1),
   (aa,'admin cannot delete other announcements',format('delete from announcements where company_id=%L',cb),0),
   (aa,'admin cannot add roles elsewhere',format('insert into custom_roles(company_id,name) values(%L,''x'')',cb),-1),
-  (aa,'admin can restore','select restore_user_backup(''{}'')',1),
-  (aa,'unchecked restore is blocked','select restore_user_backup_unchecked(''{}'')',-1),
+  (aa,'admin can restore',format('select restore_company_backup(%L,export_company_backup(%L))',ca,ca),1),
+  (aa,'row restore helper is blocked',format('select restore_company_rows(''employees'',%L,''[]'')',ca),-1),
   (su,'super admin sees all payslips','select 1 from payslips',4),
   (su,'super admin sees all profiles','select 1 from profiles',5),
   (su,'super admin edits any role',format('update user_roles set role=''admin'' where user_id=%L',ub),1),
   (NULL::uuid,'anonymous sees no payslips','select 1 from payslips',0),
   (NULL::uuid,'anonymous sees no employees','select 1 from employees',0),
   (NULL::uuid,'anonymous sees no files','select 1 from storage.objects',0),
-  (NULL::uuid,'anonymous cannot restore','select restore_user_backup(''{}'')',-1)
+  (NULL::uuid,'anonymous cannot restore',format('select restore_company_backup(%L,''{}'')',ca),-1)
  ) v(actor,label,q,want) LOOP
   BEGIN
    PERFORM set_config('request.jwt.claims', CASE WHEN x.actor IS NULL THEN '{"role":"anon"}' ELSE json_build_object('sub',x.actor,'role','authenticated')::text END, true);

@@ -108,6 +108,7 @@ export type Database = {
       }
       backups: {
         Row: {
+          company_id: string | null
           created_at: string
           file_name: string
           file_size: number | null
@@ -118,6 +119,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          company_id?: string | null
           created_at?: string
           file_name: string
           file_size?: number | null
@@ -128,6 +130,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          company_id?: string | null
           created_at?: string
           file_name?: string
           file_size?: number | null
@@ -137,7 +140,15 @@ export type Database = {
           storage_path?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "backups_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       companies: {
         Row: {
@@ -556,6 +567,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      export_company_backup: { Args: { _company_id: string }; Returns: Json }
       get_user_company_id: { Args: { _user_id: string }; Returns: string }
       list_login_companies: {
         Args: Record<PropertyKey, never>
@@ -568,6 +580,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      restore_company_backup: { Args: { _company_id: string; _payload: Json }; Returns: Json }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user" | "super_admin"

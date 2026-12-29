@@ -2,7 +2,6 @@ import type { CSSProperties } from "react";
 import type { Payslip } from "@/domain/types";
 import type { PayslipDesign } from "@/domain/payslipDesign";
 import type { PayslipLine, YearToDate } from "@/domain/payslipLines";
-import { payslipEmployeePosition } from "@/domain/payslipEmployee";
 
 export interface PayslipTemplateProps {
   payslip: Payslip;
@@ -28,7 +27,7 @@ export function employeeDetails(payslip: Payslip): [string, string][] {
   const employee = payslip.employee;
   return [
     ["Name", employee?.name ?? ""],
-    ["Position", payslipEmployeePosition(payslip)],
+    ["Position", employee?.position ?? ""],
     ["IC number", employee?.icNumber ?? ""],
     ["EPF number", employee?.epfNumber ?? ""],
     ["SOCSO number", employee?.socsoNumber ?? ""],

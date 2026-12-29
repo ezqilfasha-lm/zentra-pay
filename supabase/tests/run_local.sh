@@ -19,6 +19,7 @@ for file in $(ls "$root"/migrations/*.sql ${EXTRA_MIGRATIONS:-} | awk -F/ '{prin
 done
 
 run -f "$root/tests/company_backup.sql"
+run -f "$root/tests/payslip_employee_details.sql"
 rules="$(psql "${db[@]}" -X -q -f "$root/tests/access_rules.sql" 2>&1 || true)"
 echo "$rules"
 grep -q 'fail=0 ' <<<"$rules"

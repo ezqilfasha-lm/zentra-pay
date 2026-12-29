@@ -1,6 +1,5 @@
 import { accentPalette } from "@/domain/payslipDesign";
 import { deductionLines, earningLines, employerLines, totalEmployerCost } from "@/domain/payslipLines";
-import { payslipEmployeePosition } from "@/domain/payslipEmployee";
 import { CompanyLogo, formatAmount, Lines, PAGE_STYLE, Row, type PayslipTemplateProps } from "./shared";
 
 const COLUMNS = "1fr 1.12fr 1.12fr";
@@ -13,7 +12,7 @@ export function ClassicPayslip({ payslip, period, companyName, companyRegistrati
   const details = [
     ["Employee name", employee?.name],
     ["Employee no.", employee?.employeeNo],
-    ["Job title", payslipEmployeePosition(payslip)],
+    ["Job title", employee?.position],
     ["Department", employee?.department],
     ["IC / passport no.", employee?.icNumber],
     ["Income tax no.", employee?.taxNumber],

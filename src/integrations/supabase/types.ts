@@ -436,6 +436,7 @@ export type Database = {
           created_at: string
           deductions: Json
           earnings: Json
+          employee_details: Json | null
           employee_id: string
           employer_contributions: Json
           gross_pay: number
@@ -450,6 +451,7 @@ export type Database = {
           created_at?: string
           deductions?: Json
           earnings?: Json
+          employee_details: Json | null
           employee_id: string
           employer_contributions?: Json
           gross_pay?: number
@@ -464,6 +466,7 @@ export type Database = {
           created_at?: string
           deductions?: Json
           earnings?: Json
+          employee_details?: Json | null
           employee_id?: string
           employer_contributions?: Json
           gross_pay?: number

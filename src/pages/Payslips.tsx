@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { fitToPage } from "@/lib/fitToPage";
+import { payslipFileName } from "@/lib/payslipFileName";
 import { functionErrorMessage } from "@/lib/functionError";
 
 // The payslips bucket is private (migration 20260725100004). Objects live under a
@@ -132,7 +133,7 @@ const Payslips = () => {
   }, []);
 
   const downloadPDF = useCallback(async () => {
-    if (!payslipRef.current || !selectedPayslip) return;
+    if (!payslipRef.current || !selectedPayslip || !run) return;
     toast.loading("Generating PDF...");
     try {
       const blob = await generatePdfBlob();
@@ -140,7 +141,7 @@ const Payslips = () => {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `payslip-${selectedPayslip.employee?.name?.replace(/\s+/g, "-")}.pdf`;
+      a.download = payslipFileName(selectedPayslip.employee?.name, run);
       a.click();
       URL.revokeObjectURL(url);
       toast.dismiss();
@@ -149,7 +150,7 @@ const Payslips = () => {
       toast.dismiss();
       toast.error("Failed to generate PDF");
     }
-  }, [selectedPayslip, generatePdfBlob]);
+  }, [selectedPayslip, run, generatePdfBlob]);
 
   const sharePDF = useCallback(async () => {
     if (!payslipRef.current || !selectedPayslip) return;

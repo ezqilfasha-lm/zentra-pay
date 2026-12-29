@@ -104,7 +104,7 @@ export function PayslipDesignSettings({ companyId }: { companyId: string | null 
         </div>
         <div className="space-y-2">
           <Label>Logo</Label>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {design.logo && <img src={design.logo} alt="Company logo" className="max-h-10 max-w-[120px] rounded bg-white p-1" />}
             <Button type="button" size="sm" variant="outline" onClick={() => fileInput.current?.click()}>
               <Upload className="h-4 w-4 mr-2" />

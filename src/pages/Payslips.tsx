@@ -316,7 +316,7 @@ const Payslips = () => {
                   onClick={() => setSelectedPayslip(ps)}
                   className={cn(
                     "flex min-h-[62px] w-full items-center justify-between gap-3 rounded-[18px] px-4 py-2.5 text-left transition-colors",
-                    selected ? "glass-dark" : "glass hover:bg-white/80",
+                    selected ? "glass-dark" : "glass hover:bg-surface/80",
                   )}
                 >
                   <span className="min-w-0">

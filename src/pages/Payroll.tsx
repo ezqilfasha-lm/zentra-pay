@@ -85,7 +85,7 @@ const Payroll = () => {
               type="button"
               aria-pressed={selected}
               onClick={() => setPickedRunId(run.id)}
-              className={cn("block w-full rounded-[18px] px-4 py-3 text-left transition-colors", selected ? "glass-dark" : "glass hover:bg-white/80")}
+              className={cn("block w-full rounded-[18px] px-4 py-3 text-left transition-colors", selected ? "glass-dark" : "glass hover:bg-surface/80")}
             >
               <span className="block text-sm font-semibold">{runLabel(run)}</span>
               <span className={cn("block text-xs", selected ? "glass-dark-muted" : "text-muted-foreground")}>

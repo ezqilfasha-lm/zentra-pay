@@ -548,7 +548,7 @@ const Settings = () => {
                     <Button variant="outline" onClick={() => setRestoreDialogOpen(false)}>
                       Cancel
                     </Button>
-                    <Button onClick={handleRestore} disabled={restoring} className="bg-orange-600 hover:bg-orange-700">
+                    <Button onClick={handleRestore} disabled={restoring} className="bg-orange-600 text-white hover:bg-orange-700">
                       {restoring && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                       Yes, Restore {company.name}
                     </Button>

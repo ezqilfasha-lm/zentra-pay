@@ -50,6 +50,7 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        surface: "rgb(255 255 255 / calc(<alpha-value> * var(--surface-alpha)))",
         mint: {
           DEFAULT: "hsl(var(--mint))",
           foreground: "hsl(var(--mint-foreground))",

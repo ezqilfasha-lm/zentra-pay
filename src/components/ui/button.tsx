@@ -9,11 +9,11 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_12px_24px_-12px_hsl(var(--primary)/0.6)] hover:bg-primary/90",
+        default: "bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_12px_24px_-12px_hsl(var(--shadow)/0.6)] hover:bg-primary/90",
         mint: "bg-mint text-mint-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_12px_28px_-12px_hsl(var(--mint)/0.7)] hover:bg-mint/90",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        outline: "border border-foreground/10 bg-white/70 shadow-[inset_0_1px_0_#fff] hover:bg-white",
-        secondary: "border border-foreground/10 bg-white/70 text-secondary-foreground shadow-[inset_0_1px_0_#fff] hover:bg-white",
+        outline: "border border-foreground/10 bg-surface/70 shadow-[inset_0_1px_0_rgb(255_255_255/var(--surface-alpha))] hover:bg-surface",
+        secondary: "border border-foreground/10 bg-surface/70 text-secondary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/var(--surface-alpha))] hover:bg-surface",
         ghost: "hover:bg-foreground/[0.07]",
         link: "text-primary underline-offset-4 hover:underline",
       },

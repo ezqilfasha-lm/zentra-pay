@@ -368,7 +368,7 @@ const Employees = () => {
                 {filtered.map((emp) => {
                   const itemCount = (emp.customPayItems || []).filter((i) => i.active).length;
                   return (
-                    <tr key={emp.id} className="border-b border-foreground/10 last:border-0 hover:bg-white/40 transition-colors">
+                    <tr key={emp.id} className="border-b border-foreground/10 last:border-0 hover:bg-surface/40 transition-colors">
                       <td className="py-3 px-4 font-medium text-foreground">{emp.name}</td>
                       <td className="py-3 px-4 tabular-nums text-xs text-muted-foreground">{emp.icNumber}</td>
                       <td className="py-3 px-4 text-muted-foreground">{emp.position}</td>

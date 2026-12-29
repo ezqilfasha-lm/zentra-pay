@@ -104,8 +104,8 @@ export function AppSidebar() {
                       <NavLink
                         to={item.url}
                         end={item.url === "/"}
-                        className="flex h-11 items-center gap-3 rounded-[14px] px-3.5 text-sm font-medium transition-colors text-sidebar-foreground hover:bg-white/50"
-                        activeClassName="bg-white/90 text-foreground font-semibold shadow-[0_6px_16px_-8px_hsl(var(--foreground)/0.3),inset_0_1px_0_#fff] [&>svg]:text-accent"
+                        className="flex h-11 items-center gap-3 rounded-[14px] px-3.5 text-sm font-medium transition-colors text-sidebar-foreground hover:bg-surface/50"
+                        activeClassName="bg-surface/90 text-foreground font-semibold shadow-[0_6px_16px_-8px_hsl(var(--shadow)/0.3),inset_0_1px_0_rgb(255_255_255/var(--surface-alpha))] [&>svg]:text-accent"
                       >
                         <item.icon className="h-4 w-4 shrink-0" />
                         {!collapsed && <span>{item.title}</span>}
@@ -130,8 +130,8 @@ export function AppSidebar() {
                     <SidebarMenuButton asChild isActive={currentPath === "/companies"} className={menuButtonClass}>
                       <NavLink
                         to="/companies"
-                        className="flex h-11 items-center gap-3 rounded-[14px] px-3.5 text-sm font-medium transition-colors text-sidebar-foreground hover:bg-white/50"
-                        activeClassName="bg-white/90 text-foreground font-semibold shadow-[0_6px_16px_-8px_hsl(var(--foreground)/0.3),inset_0_1px_0_#fff] [&>svg]:text-accent"
+                        className="flex h-11 items-center gap-3 rounded-[14px] px-3.5 text-sm font-medium transition-colors text-sidebar-foreground hover:bg-surface/50"
+                        activeClassName="bg-surface/90 text-foreground font-semibold shadow-[0_6px_16px_-8px_hsl(var(--shadow)/0.3),inset_0_1px_0_rgb(255_255_255/var(--surface-alpha))] [&>svg]:text-accent"
                       >
                         <Building2 className="h-4 w-4 shrink-0" />
                         {!collapsed && <span>Companies</span>}
@@ -143,8 +143,8 @@ export function AppSidebar() {
                   <SidebarMenuButton asChild isActive={currentPath === "/user-management"} className={menuButtonClass}>
                     <NavLink
                       to="/user-management"
-                      className="flex h-11 items-center gap-3 rounded-[14px] px-3.5 text-sm font-medium transition-colors text-sidebar-foreground hover:bg-white/50"
-                      activeClassName="bg-white/90 text-foreground font-semibold shadow-[0_6px_16px_-8px_hsl(var(--foreground)/0.3),inset_0_1px_0_#fff] [&>svg]:text-accent"
+                      className="flex h-11 items-center gap-3 rounded-[14px] px-3.5 text-sm font-medium transition-colors text-sidebar-foreground hover:bg-surface/50"
+                      activeClassName="bg-surface/90 text-foreground font-semibold shadow-[0_6px_16px_-8px_hsl(var(--shadow)/0.3),inset_0_1px_0_rgb(255_255_255/var(--surface-alpha))] [&>svg]:text-accent"
                     >
                       <ShieldCheck className="h-4 w-4 shrink-0" />
                       {!collapsed && <span>User Management</span>}
@@ -160,7 +160,7 @@ export function AppSidebar() {
       <SidebarFooter className="p-3">
         {!collapsed && (
           <div className="space-y-2">
-            <div className="rounded-[18px] border border-white/80 bg-white/60 px-3.5 py-3">
+            <div className="rounded-[18px] border border-surface/80 bg-surface/60 px-3.5 py-3">
               <p className="text-[11px] text-muted-foreground">Logged in as</p>
               <p className="text-[13px] font-semibold text-foreground mt-0.5 truncate">{user?.email}</p>
               <p className="text-xs text-muted-foreground capitalize">
@@ -169,7 +169,7 @@ export function AppSidebar() {
             </div>
             <button
               onClick={signOut}
-              className="flex h-10 w-full items-center gap-2 rounded-[14px] px-3.5 text-[13px] font-medium text-accent hover:bg-white/50 transition-colors"
+              className="flex h-10 w-full items-center gap-2 rounded-[14px] px-3.5 text-[13px] font-medium text-accent hover:bg-surface/50 transition-colors"
             >
               <LogOut className="h-3.5 w-3.5" />
               Sign Out

@@ -97,6 +97,18 @@ describe("payrollEngine — calculatePayroll", () => {
       expect(result.employerContributions.epfEmployer).toBe(612); // 5100 * 0.12
     });
 
+    it.each([
+      [4890, 441, 735],
+      [6350, 576, 896],
+      [20050, 1805, 2807],
+    ])("applies custom rates to the same wage bands: RM%s → employee %s, employer %s", (wage, employee, employer) => {
+      const customConfig = createStatutoryConfig({ epfEmployeeRate: 0.09, epfEmployerRate: 0.15, epfEmployerRateAbove5k: 0.14 });
+      const emp = createEmployee({ basicSalary: wage, allowances: 0 });
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, customConfig, perkesoTable);
+      expect(result.deductions.epfEmployee).toBe(employee);
+      expect(result.employerContributions.epfEmployer).toBe(employer);
+    });
+
     it("leaves overtime out of EPF but keeps it in SOCSO", () => {
       const emp = createEmployee({ basicSalary: 3000, allowances: 0 });
       const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp, overtime: 500 }, defaultStatutoryConfig, perkesoTable);

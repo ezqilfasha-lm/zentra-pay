@@ -46,6 +46,33 @@ describe("statutory reference values", () => {
       expect(r.deductions.epfEmployee).toBe(660);
       expect(r.employerContributions.epfEmployer).toBe(720);
     });
+    it.each([
+      [10.01, 3, 3],
+      [2980.01, 330, 390],
+      [3000.01, 333, 393],
+      [4980.01, 550, 650],
+      [5000.01, 561, 612],
+      [6250, 693, 756],
+      [6300, 693, 756],
+      [6300.01, 704, 768],
+      [6350, 704, 768],
+      [6400, 704, 768],
+      [9900.01, 1100, 1200],
+      [20000, 2200, 2400],
+      [20000.01, 2201, 2401],
+      [20050, 2206, 2406],
+    ])("RM%s → employee %s, employer %s", (wage, employee, employer) => {
+      const r = run(wage);
+      expect(r.deductions.epfEmployee).toBe(employee);
+      expect(r.employerContributions.epfEmployer).toBe(employer);
+    });
+    it("matches a real January 2026 payslip on RM6,350", () => {
+      const r = run(5850, { allowances: 500 }, PRE_SKBBK_PERIOD);
+      expect(r.deductions).toMatchObject({ epfEmployee: 704, socsoEmployee: 29.75, eisEmployee: 11.9, skbbkEmployee: 0, pcb: 246 });
+      expect(r.employerContributions).toEqual({ epfEmployer: 768, socsoEmployer: 104.15, eisEmployer: 11.9 });
+      expect(r.totalDeductions).toBe(991.65);
+      expect(r.netPay).toBe(5358.35);
+    });
   });
 
   describe("EIS (PERKESO Act 800 schedule, RM6,000 ceiling)", () => {

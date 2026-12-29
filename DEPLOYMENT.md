@@ -180,7 +180,7 @@ these before go-live:
 
 4. **Statutory accuracy.** ✅ SOCSO, EIS and Lindung 24 Jam (SKBBK) use the official
    PERKESO wage-band schedules (RM6,000 ceiling; sources cited in
-   `src/domain/seedData.ts`), EPF applies Third-Schedule whole-ringgit rounding, and PCB
+   `src/domain/seedData.ts`), EPF follows the Third Schedule wage bands and leaves out overtime, and PCB
    subtracts standard reliefs. Checkpoints are pinned in
    `src/domain/__tests__/statutory-reference.unit.test.ts`. **Still not modelled:**
    - PCB is a labelled estimate, not the cumulative LHDN MTD (no marital category /

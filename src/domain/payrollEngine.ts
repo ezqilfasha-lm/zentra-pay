@@ -76,15 +76,10 @@ export function calculatePayroll(
   // Total gross includes all custom earnings
   const grossPay = baseGross + statutoryCustomEarnings + nonStatutoryCustomEarnings;
 
-  // EPF Calculation — on EPF wages (basic + allowances + OT + bonus + commissions +
-  // statutory-affecting custom earnings), per KWSP's definition of "wages".
-  // Per the EPF Third Schedule, contributions for wages <= RM20,000 carry no sen and
-  // are rounded UP to the next whole ringgit; above RM20,000 the exact percentage
-  // applies. (The Third Schedule's RM20 wage-banding is not separately modelled, which
-  // is immaterial for whole-ringgit wages — see issue #11.)
-  const epfEmployerRate = statutoryGross <= 5000 ? config.epfEmployerRate : config.epfEmployerRateAbove5k;
-  const epfEmployee = roundEpf(statutoryGross * config.epfEmployeeRate, statutoryGross);
-  const epfEmployer = roundEpf(statutoryGross * epfEmployerRate, statutoryGross);
+  const epfWage = statutoryGross - earnings.overtime;
+  const epfEmployerRate = epfWage <= 5000 ? config.epfEmployerRate : config.epfEmployerRateAbove5k;
+  const epfEmployee = epfContribution(epfWage, config.epfEmployeeRate);
+  const epfEmployer = epfContribution(epfWage, epfEmployerRate);
 
   const band = findWageBand(statutoryGross, perkesoTable);
   const socsoEmployee = band?.socsoEmployee ?? 0;
@@ -141,13 +136,16 @@ function resolveAmount(item: CustomPayItem, basicSalary: number): number {
   return item.amount;
 }
 
-// EPF rounding: for wages <= RM20,000 the contribution is rounded UP to the next
-// whole ringgit (EPF Third Schedule — no sen); above RM20,000 the exact amount (2dp).
-function roundEpf(amount: number, epfWage: number): number {
-  if (epfWage <= 20000) {
-    return Math.ceil(amount - 1e-9) || 0;
-  }
-  return Math.round(amount * 100) / 100;
+// EPF Third Schedule: contributions are set per wage band (RM20 wide up to RM5,000, RM100 wide
+// up to RM20,000), not on the exact wage. Above RM20,000 the exact wage applies.
+function epfContribution(wage: number, rate: number): number {
+  const bandWidth = wage <= 5000 ? 20 : 100;
+  const chargeableWage = wage <= 20000 ? roundUp(wage / bandWidth) * bandWidth : wage;
+  return roundUp(chargeableWage * rate);
+}
+
+function roundUp(value: number): number {
+  return Math.ceil(value - 1e-9) || 0;
 }
 
 function findWageBand(wage: number, table: PerkesoWageBand[]): PerkesoWageBand | undefined {

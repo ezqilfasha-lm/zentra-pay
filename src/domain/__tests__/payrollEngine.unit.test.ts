@@ -91,11 +91,25 @@ describe("payrollEngine — calculatePayroll", () => {
       expect(result.employerContributions.epfEmployer).toBe(650); // 5000 * 0.13
     });
 
-    it("boundary: 5001 uses 12% rate, rounded up to the next ringgit", () => {
+    it("boundary: 5001 uses 12% rate on the RM5,000.01-5,100 band", () => {
       const emp = createEmployee({ basicSalary: 5001, allowances: 0 });
       const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);
-      // 5001 * 0.12 = 600.12, rounded UP to next ringgit per the EPF Third Schedule
-      expect(result.employerContributions.epfEmployer).toBe(601);
+      expect(result.employerContributions.epfEmployer).toBe(612); // 5100 * 0.12
+    });
+
+    it("leaves overtime out of EPF but keeps it in SOCSO", () => {
+      const emp = createEmployee({ basicSalary: 3000, allowances: 0 });
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp, overtime: 500 }, defaultStatutoryConfig, perkesoTable);
+      expect(result.grossPay).toBe(3500);
+      expect(result.deductions.epfEmployee).toBe(330);
+      expect(result.employerContributions.epfEmployer).toBe(390);
+      expect(result.deductions.socsoEmployee).toBe(17.25);
+    });
+
+    it("keeps the 13% employer rate when only overtime takes pay above RM5,000", () => {
+      const emp = createEmployee({ basicSalary: 4900, allowances: 0 });
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp, overtime: 500 }, defaultStatutoryConfig, perkesoTable);
+      expect(result.employerContributions.epfEmployer).toBe(637);
     });
   });
 

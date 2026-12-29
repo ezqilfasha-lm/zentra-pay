@@ -226,6 +226,7 @@ private, and corrects the statutory math. Deploy it as one unit in this order.
 | `20261211100001` | adds `employees.deleted` (soft delete, issue #13) and re-creates `restore_user_backup` with `deleted` whitelisted |
 | `20261211100002` | adds `employees.is_foreign_worker` and `employees.skbbk_opted_out` (Lindung 24 Jam) and re-creates `restore_user_backup` with both whitelisted |
 | `20261228100001` | adds `backups.company_id`, `export_company_backup` and `restore_company_backup`, limits backup records and files to the company's admins, and removes `restore_user_backup` |
+| `20261230100001` | adds `payslips.employee_details`, a copy of the employee's printed details saved when the payroll run is finalized; already finalized payslips get the details on record when it is applied |
 
 ### D2. Ordering constraint (important)
 The bucket migration (`...100004`) changes the storage path to `<companyId>/<id>.pdf` and
@@ -242,6 +243,9 @@ Apply `20261228100001`, then redeploy `generate-backup` and `restore-backup`, th
 frontend. Until all three are live, restore shows an error and changes nothing, and a backup
 made by the old `generate-backup` cannot be restored later. Make a new backup of every company
 afterwards.
+
+Apply `20261230100001` before the frontend. It needs no function redeploy, and older backups can
+still be restored.
 
 To test the migrations and access rules on a temporary local PostgreSQL, put its `bin` folder
 on `PATH` and run `bash supabase/tests/run_local.sh`.

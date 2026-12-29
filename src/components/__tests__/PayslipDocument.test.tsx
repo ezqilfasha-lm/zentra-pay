@@ -53,3 +53,8 @@ describe("Classic payslip", () => {
     expect(screen.queryByText(/Paid to/)).not.toBeInTheDocument();
   });
 });
+
+it.each(PAYSLIP_TEMPLATES)("$name keeps the job title of someone who has left", ({ id: template }) => {
+  const { container } = show({ template }, { deleted: true, status: "TERMINATED" });
+  expect(container).toHaveTextContent("General Practitioner");
+});

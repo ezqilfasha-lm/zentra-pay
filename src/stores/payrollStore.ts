@@ -1,7 +1,8 @@
 import { create } from "zustand";
-import type { Employee, PayrollRun, Payslip, StatutoryConfig, CustomPayItem } from "@/domain/types";
+import type { Employee, PayrollRun, Payslip, PayslipEmployeeDetails, StatutoryConfig, CustomPayItem } from "@/domain/types";
 import { defaultStatutoryConfig, perkesoTable } from "@/domain/seedData";
 import { defaultPayslipDesign, parsePayslipDesign, type PayslipDesign } from "@/domain/payslipDesign";
+import { withFinalizedDetails } from "@/domain/payslipEmployee";
 import { calculatePayroll } from "@/domain/payrollEngine";
 import { computeOvertimePay } from "@/domain/overtime";
 import { supabase } from "@/integrations/supabase/client";
@@ -116,12 +117,31 @@ function dbToPayrollRun(row: any): PayrollRun {
   };
 }
 
+function dbToEmployeeDetails(row: any): PayslipEmployeeDetails | undefined {
+  if (!row) return undefined;
+  return {
+    name: row.name,
+    icNumber: row.ic_number,
+    position: row.position,
+    employeeNo: row.employee_no,
+    department: row.department,
+    taxNumber: row.tax_number,
+    epfNumber: row.epf_number,
+    socsoNumber: row.socso_number,
+    eisNumber: row.eis_number,
+    bankName: row.bank_name,
+    bankAccount: row.bank_account,
+  };
+}
+
 function dbToPayslip(row: any, employee?: Employee): Payslip {
+  const finalizedEmployeeDetails = dbToEmployeeDetails(row.employee_details);
   return {
     id: row.id,
     payrollRunId: row.payroll_run_id,
     employeeId: row.employee_id,
-    employee,
+    employee: withFinalizedDetails(employee, finalizedEmployeeDetails),
+    finalizedEmployeeDetails,
     earnings: row.earnings,
     deductions: row.deductions,
     employerContributions: row.employer_contributions,
@@ -326,7 +346,7 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     const formerEmployee = dbToEmployee(data);
     set((s) => ({
       employees: s.employees.filter((e) => e.id !== id),
-      payslips: s.payslips.map((p) => (p.employeeId === id ? { ...p, employee: formerEmployee } : p)),
+      payslips: s.payslips.map((p) => (p.employeeId === id ? { ...p, employee: withFinalizedDetails(formerEmployee, p.finalizedEmployeeDetails) } : p)),
     }));
     return true;
   },
@@ -423,7 +443,11 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
       .maybeSingle();
 
     if (error || !finalizedRow) return false;
+
+    const { data: finalizedPayslips } = await supabase.from("payslips").select("*").eq("payroll_run_id", id);
+    const finalizedById = new Map((finalizedPayslips || []).map((row) => [row.id, row]));
     set((s) => ({
+      payslips: s.payslips.map((p) => (finalizedById.has(p.id) ? dbToPayslip(finalizedById.get(p.id), p.employee) : p)),
       payrollRuns: s.payrollRuns.map((r) =>
         r.id === id ? { ...r, status: "FINALIZED" as const } : r
       ),

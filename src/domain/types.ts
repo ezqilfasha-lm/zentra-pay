@@ -117,11 +117,20 @@ export interface PayslipEmployerContributions {
   eisEmployer: number;
 }
 
+export type PayslipEmployeeDetails = Partial<
+  Pick<
+    Employee,
+    | "name" | "icNumber" | "position" | "employeeNo" | "department"
+    | "taxNumber" | "epfNumber" | "socsoNumber" | "eisNumber" | "bankName" | "bankAccount"
+  >
+>;
+
 export interface Payslip {
   id: string;
   payrollRunId: string;
   employeeId: string;
   employee?: Employee;
+  finalizedEmployeeDetails?: PayslipEmployeeDetails;
   earnings: PayslipEarnings;
   deductions: PayslipDeductions;
   employerContributions: PayslipEmployerContributions;

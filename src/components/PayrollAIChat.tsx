@@ -145,11 +145,11 @@ export function PayrollAIChat() {
       {open && (
         <div className="fixed bottom-24 right-6 z-50 flex w-[380px] max-h-[520px] flex-col rounded-3xl glass-strong overflow-hidden animate-in slide-in-from-bottom-4 fade-in duration-200">
           {/* Header */}
-          <div className="flex items-center gap-3 border-b bg-primary px-4 py-3">
-            <Bot className="h-5 w-5 text-primary-foreground" />
+          <div className="flex items-center gap-3 border-b bg-primary px-4 py-3 dark:bg-foreground/[0.06]">
+            <Bot className="h-5 w-5 text-primary-foreground dark:text-mint" />
             <div>
-              <p className="text-sm font-semibold text-primary-foreground">ZentraPay AI</p>
-              <p className="text-[10px] text-primary-foreground/70">Malaysian payroll assistant</p>
+              <p className="text-sm font-semibold text-primary-foreground dark:text-foreground">ZentraPay AI</p>
+              <p className="text-[10px] text-primary-foreground/70 dark:text-muted-foreground">Malaysian payroll assistant</p>
             </div>
           </div>
 

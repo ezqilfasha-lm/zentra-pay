@@ -7,7 +7,7 @@ port="${PGTEST_PORT:-55439}"
 db=(-h 127.0.0.1 -p "$port" -U postgres -d postgres)
 
 initdb -D "$work/data" -U postgres -A trust -E UTF8 --no-locale >/dev/null
-pg_ctl -D "$work/data" -o "-p $port -c listen_addresses=127.0.0.1" -l "$work/log" -w start >/dev/null
+pg_ctl -D "$work/data" -o "-p $port -c listen_addresses=127.0.0.1 -c unix_socket_directories=" -l "$work/log" -w start >/dev/null
 trap 'pg_ctl -D "$work/data" -m immediate stop >/dev/null; rm -rf "$work"' EXIT
 
 run() { psql "${db[@]}" -X -q -v ON_ERROR_STOP=1 "$@"; }

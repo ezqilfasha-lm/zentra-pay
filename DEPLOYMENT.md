@@ -248,7 +248,7 @@ Apply `20261230100001` before the frontend. It needs no function redeploy, and o
 still be restored.
 
 To test the migrations and access rules on a temporary local PostgreSQL, put its `bin` folder
-on `PATH` and run `bash supabase/tests/run_local.sh`.
+on `PATH` and run `bash supabase/tests/run_local.sh`. GitHub also runs this on every pull request.
 
 ### D3. New secret
 Set `ALLOWED_ORIGINS` (A6) to your production origin(s), comma-separated. If unset, CORS

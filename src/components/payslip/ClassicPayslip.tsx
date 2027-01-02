@@ -1,5 +1,5 @@
 import { accentPalette } from "@/domain/payslipDesign";
-import { deductionLines, earningLines, employerLines, totalEmployerCost } from "@/domain/payslipLines";
+import { deductionLines, earningLines, employerLines, totalEmployerContributions, totalEmployerCost } from "@/domain/payslipLines";
 import { CompanyLogo, formatAmount, Lines, PAGE_STYLE, Row, type PayslipTemplateProps } from "./shared";
 
 const COLUMNS = "1fr 1.12fr 1.12fr";
@@ -66,9 +66,6 @@ export function ClassicPayslip({ payslip, period, companyName, companyRegistrati
             {heading("Employer pays")}
             <div style={{ padding: "6px 10px" }}>
               <Lines lines={employerLines(payslip)} style={listStyle} />
-              {design.showEmployerCost && (
-                <Row label="Total employer cost" value={formatAmount(totalEmployerCost(payslip))} style={{ ...listStyle, fontWeight: 700 }} />
-              )}
             </div>
             {yearToDate && (
               <>
@@ -83,11 +80,20 @@ export function ClassicPayslip({ payslip, period, companyName, companyRegistrati
           <div style={{ borderRight: border }}><Row label="Total deductions" value={formatAmount(payslip.totalDeductions)} style={totalStyle} /></div>
           <div />
         </div>
-        <div style={{ borderTop: border, padding: 16, backgroundColor: tint }}>
-          <div style={{ fontWeight: 700, color: strong, fontSize: 13 }}>Net income</div>
-          <div style={{ fontSize: 28, fontWeight: 700, color: strong, marginTop: 2 }}>RM {formatAmount(payslip.netPay)}</div>
-          {accountEnding && (
-            <div style={{ marginTop: 6 }}>Paid to: {employee?.bankName || "Bank"} account ending {accountEnding}</div>
+        <div style={{ display: "grid", gridTemplateColumns: COLUMNS, borderTop: border, backgroundColor: tint }}>
+          <div style={{ gridColumn: design.showEmployerCost ? "span 2" : "span 3", padding: 16 }}>
+            <div style={{ fontWeight: 700, color: strong, fontSize: 13 }}>Net income</div>
+            <div style={{ fontSize: 28, fontWeight: 700, color: strong, marginTop: 2 }}>RM {formatAmount(payslip.netPay)}</div>
+            {accountEnding && (
+              <div style={{ marginTop: 6 }}>Paid to: {employee?.bankName || "Bank"} account ending {accountEnding}</div>
+            )}
+          </div>
+          {design.showEmployerCost && (
+            <div style={{ borderLeft: border, padding: "11px 10px" }}>
+              <Row label="Total income" value={formatAmount(payslip.grossPay)} style={{ padding: "3px 0" }} />
+              <Row label="Employer EPF, SOCSO, EIS" value={formatAmount(totalEmployerContributions(payslip))} style={{ padding: "3px 0 8px" }} />
+              <Row label="Total employer cost" value={formatAmount(totalEmployerCost(payslip))} style={{ borderTop: border, paddingTop: 8, color: strong, fontSize: 13, fontWeight: 700 }} />
+            </div>
           )}
         </div>
       </div>

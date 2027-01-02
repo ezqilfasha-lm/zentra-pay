@@ -1,5 +1,5 @@
 import { accentPalette } from "@/domain/payslipDesign";
-import { deductionLines, earningLines, employerLines, totalEmployerCost } from "@/domain/payslipLines";
+import { deductionLines, earningLines, employerLines, totalEmployerContributions, totalEmployerCost } from "@/domain/payslipLines";
 import { CompanyLogo, employeeDetails, formatAmount, Lines, PAGE_STYLE, Row, type PayslipTemplateProps } from "./shared";
 
 export function BrandedPayslip({ payslip, period, companyName, companyRegistration, companyAddress, design }: PayslipTemplateProps) {
@@ -10,7 +10,6 @@ export function BrandedPayslip({ payslip, period, companyName, companyRegistrati
   const details = employeeDetails(payslip).filter(([label]) => label !== "Name");
   if (payslip.employee?.eisNumber) details.push(["EIS number", payslip.employee.eisNumber]);
   const employer = employerLines(payslip);
-  if (design.showEmployerCost) employer.push({ label: "Total employer cost", amount: totalEmployerCost(payslip) });
 
   const smallPair = (label: string, value: string, valueSize: number) => (
     <div key={label}>
@@ -64,12 +63,25 @@ export function BrandedPayslip({ payslip, period, companyName, companyRegistrati
           </div>
         </div>
 
-        <div style={{ marginTop: 30, border: `1px solid ${line}`, borderRadius: 12, padding: "18px 22px" }}>
-          <div style={{ fontWeight: 700 }}>Your employer also paid</div>
-          <div style={{ fontSize: 12, color: muted, marginTop: 2 }}>On top of your salary, not deducted from it</div>
-          <div style={{ display: "grid", gridTemplateColumns: `repeat(${employer.length}, 1fr)`, gap: 24, marginTop: 14 }}>
-            {employer.map(({ label, amount }) => smallPair(label, `RM ${formatAmount(amount)}`, 16))}
+        <div style={{ marginTop: 30, border: `1px solid ${line}`, borderRadius: 12 }}>
+          <div style={{ padding: "18px 22px" }}>
+            <div style={{ fontWeight: 700 }}>Your employer also paid</div>
+            <div style={{ fontSize: 12, color: muted, marginTop: 2 }}>On top of your salary, not deducted from it</div>
+            <div style={{ display: "grid", gridTemplateColumns: `repeat(${employer.length}, 1fr)`, gap: 24, marginTop: 14 }}>
+              {employer.map(({ label, amount }) => smallPair(label, `RM ${formatAmount(amount)}`, 16))}
+            </div>
           </div>
+          {design.showEmployerCost && (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 24, backgroundColor: tint, borderRadius: "0 0 11px 11px", padding: "14px 22px" }}>
+              <div>
+                <div style={{ fontWeight: 700 }}>Total employer cost</div>
+                <div style={{ fontSize: 12, color: "#444b57", marginTop: 2 }}>
+                  RM {formatAmount(payslip.grossPay)} gross pay + RM {formatAmount(totalEmployerContributions(payslip))} contributions
+                </div>
+              </div>
+              <div style={{ fontSize: 20, fontWeight: 700, color: strong, whiteSpace: "nowrap" }}>RM {formatAmount(totalEmployerCost(payslip))}</div>
+            </div>
+          )}
         </div>
 
         <div style={{ marginTop: 30, fontSize: 10.5, lineHeight: 1.6, color: muted }}>

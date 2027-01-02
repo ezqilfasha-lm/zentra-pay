@@ -50,7 +50,10 @@ export function SimplePayslip({ payslip, period, companyName, companyRegistratio
         <div style={{ color: "#444", fontSize: 12, marginBottom: 6 }}>Not deducted from your salary</div>
         <Lines lines={employerLines(payslip)} style={{ padding: "5px 0" }} />
         {design.showEmployerCost && (
-          <Row label="Total employer cost" value={formatAmount(totalEmployerCost(payslip))} style={{ padding: "5px 0", fontWeight: 700 }} />
+          <>
+            <Row label="Gross pay" value={formatAmount(payslip.grossPay)} style={{ padding: "5px 0 9px" }} />
+            <Row label="Total employer cost" value={formatAmount(totalEmployerCost(payslip))} style={{ borderTop: "1px solid #000", padding: "9px 0", fontWeight: 700 }} />
+          </>
         )}
       </div>
 

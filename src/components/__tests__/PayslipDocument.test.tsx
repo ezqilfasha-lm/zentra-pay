@@ -29,14 +29,30 @@ describe.each(PAYSLIP_TEMPLATES)("$name payslip", ({ id: template }) => {
     const { unmount } = show({ template });
     expect(screen.queryByText("Total employer cost")).not.toBeInTheDocument();
     unmount();
-    show({ template, showEmployerCost: true });
+    const { container } = show({ template, showEmployerCost: true });
     expect(screen.getByText("Total employer cost")).toBeInTheDocument();
+    expect(container).toHaveTextContent("11,316.05");
   });
 
   it("shows the company logo", () => {
     const { container } = show({ template, logo: LOGO });
     expect(container.querySelector("img")).toHaveAttribute("src", LOGO);
   });
+});
+
+it.each(["classic", "branded"] as const)("%s adds up gross pay and contributions beside the total employer cost", (template) => {
+  const { container, unmount } = show({ template });
+  expect(container).not.toHaveTextContent("1,316.05");
+  unmount();
+  expect(show({ template, showEmployerCost: true }).container).toHaveTextContent("1,316.05");
+});
+
+it("simple lists gross pay above the total employer cost", () => {
+  const { unmount } = show({ template: "simple" });
+  expect(screen.getAllByText("Gross pay")).toHaveLength(1);
+  unmount();
+  show({ template: "simple", showEmployerCost: true });
+  expect(screen.getAllByText("Gross pay")).toHaveLength(2);
 });
 
 describe("Classic payslip", () => {

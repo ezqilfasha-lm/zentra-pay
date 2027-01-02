@@ -42,8 +42,12 @@ export function employerLines({ employerContributions }: Payslip): PayslipLine[]
   ];
 }
 
+export function totalEmployerContributions(payslip: Payslip): number {
+  return employerLines(payslip).reduce((sum, line) => sum + line.amount, 0);
+}
+
 export function totalEmployerCost(payslip: Payslip): number {
-  return employerLines(payslip).reduce((sum, line) => sum + line.amount, payslip.grossPay);
+  return payslip.grossPay + totalEmployerContributions(payslip);
 }
 
 function sumByLabel(lines: PayslipLine[]): PayslipLine[] {

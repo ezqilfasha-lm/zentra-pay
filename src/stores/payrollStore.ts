@@ -92,6 +92,7 @@ function dbToEmployee(row: any): Employee {
     status: row.status,
     deleted: row.deleted || false,
     isForeignWorker: row.is_foreign_worker || false,
+    isPermanentResident: row.is_permanent_resident || false,
     skbbkOptedOut: row.skbbk_opted_out || false,
     customPayItems: row.custom_pay_items as CustomPayItem[] | undefined,
     employeeNo: row.employee_no || "",
@@ -285,6 +286,7 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
       date_joined: emp.dateJoined || null,
       status: emp.status,
       is_foreign_worker: emp.isForeignWorker || false,
+      is_permanent_resident: emp.isPermanentResident || false,
       skbbk_opted_out: emp.skbbkOptedOut || false,
       custom_pay_items: (emp.customPayItems || []) as any,
       employee_no: emp.employeeNo || "",
@@ -314,6 +316,7 @@ export const usePayrollStore = create<PayrollStore>((set, get) => ({
     if (updates.dateJoined !== undefined) dbUpdates.date_joined = updates.dateJoined || null;
     if (updates.status !== undefined) dbUpdates.status = updates.status;
     if (updates.isForeignWorker !== undefined) dbUpdates.is_foreign_worker = updates.isForeignWorker;
+    if (updates.isPermanentResident !== undefined) dbUpdates.is_permanent_resident = updates.isPermanentResident;
     if (updates.skbbkOptedOut !== undefined) dbUpdates.skbbk_opted_out = updates.skbbkOptedOut;
     if (updates.customPayItems !== undefined) dbUpdates.custom_pay_items = updates.customPayItems;
     if (updates.employeeNo !== undefined) dbUpdates.employee_no = updates.employeeNo;

@@ -67,10 +67,10 @@ BEGIN
   DELETE FROM user_roles WHERE user_id IN (vendor, admin_a, staff_a, admin_b);
   INSERT INTO user_roles(user_id, role) VALUES (vendor, 'super_admin'), (admin_a, 'admin'), (staff_a, 'user'), (admin_b, 'admin');
   INSERT INTO custom_roles(id, company_id, name) VALUES (role_a, co_a, 'Nurse');
-  INSERT INTO employees(id, user_id, company_id, name, ic_number, basic_salary, custom_role_id, skbbk_opted_out) VALUES
-    (emp_vendor, vendor, co_a, 'Made by vendor', '1', 3000.55, role_a, true),
-    (emp_admin, admin_a, co_a, 'Made by admin', '2', 4000, NULL, false),
-    (emp_b, vendor, co_b, 'Made by vendor in B', '3', 5000, NULL, false);
+  INSERT INTO employees(id, user_id, company_id, name, ic_number, basic_salary, custom_role_id, skbbk_opted_out, is_permanent_resident) VALUES
+    (emp_vendor, vendor, co_a, 'Made by vendor', '1', 3000.55, role_a, true, true),
+    (emp_admin, admin_a, co_a, 'Made by admin', '2', 4000, NULL, false, false),
+    (emp_b, vendor, co_b, 'Made by vendor in B', '3', 5000, NULL, false, false);
   INSERT INTO payroll_runs(id, user_id, company_id, month, year, status) VALUES
     (run_a, vendor, co_a, 1, 2026, 'FINALIZED'), (run_b, vendor, co_b, 1, 2026, 'FINALIZED');
   INSERT INTO payslips(id, user_id, company_id, payroll_run_id, employee_id, net_pay) VALUES
@@ -98,7 +98,7 @@ BEGIN
   RAISE NOTICE 'ok: backup holds all of company A and nothing of company B';
 
   FOR n IN 1..2 LOOP
-    UPDATE employees SET name = 'Changed', basic_salary = 1, custom_role_id = NULL WHERE id = emp_vendor;
+    UPDATE employees SET name = 'Changed', basic_salary = 1, is_permanent_resident = false, custom_role_id = NULL WHERE id = emp_vendor;
     DELETE FROM employees WHERE id = emp_admin;
     INSERT INTO employees(id, user_id, company_id, name, ic_number) VALUES (emp_late, admin_a, co_a, 'Late', '9');
     UPDATE payslips SET net_pay = 1 WHERE id = slip_a;

@@ -232,6 +232,19 @@ describe("Lindung 24 Jam", () => {
     expect(usePayrollStore.getState().employees[0]).toMatchObject(details);
   });
 
+  it("saves and updates the permanent-resident status", async () => {
+    db.respond = ({ payload }) => ({ data: createDbEmployeeRow(payload) });
+    const { id, companyId, createdAt, ...newEmployee } = activeEmployee();
+
+    await usePayrollStore.getState().addEmployee({ ...newEmployee, isPermanentResident: true }, "comp-test");
+    expect(callsTo("employees", "insert")[0].payload).toMatchObject({ is_permanent_resident: true });
+    const saved = usePayrollStore.getState().employees[0];
+    expect(saved.isPermanentResident).toBe(true);
+
+    await usePayrollStore.getState().updateEmployee(saved.id, { isPermanentResident: false });
+    expect(callsTo("employees", "update")[0].payload).toEqual({ is_permanent_resident: false });
+  });
+
   it("saves the employee's foreign-worker and opt-out status", async () => {
     db.respond = ({ payload }) => ({ data: createDbEmployeeRow(payload) });
     const { id, companyId, createdAt, ...newEmployee } = activeEmployee();

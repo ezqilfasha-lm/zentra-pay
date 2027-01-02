@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Plus, Search, Edit, Trash2, FileText, CirclePlus, X, Loader2 } from "lucide-react";
-import { EpfRateSummary } from "@/components/EpfRateSummary";
+import { ContributionSummary } from "@/components/ContributionSummary";
 import type { Employee, EmployeeStatus, CustomPayItem, CustomItemType, CustomItemFrequency } from "@/domain/types";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
@@ -81,11 +81,11 @@ const Employees = () => {
   );
 
   const [form, setForm] = useState({
-    name: "", email: "", icNumber: "", position: "", taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: "", allowances: "", dateJoined: "", status: "ACTIVE" as EmployeeStatus, isForeignWorker: false, isPermanentResident: false, skbbkOptedOut: false, employeeNo: "", department: "", bankName: "", bankAccount: "",
+    name: "", email: "", icNumber: "", position: "", taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: "", allowances: "", dateJoined: "", status: "ACTIVE" as EmployeeStatus, isForeignWorker: false, isPermanentResident: false, dateOfBirth: "", skbbkOptedOut: false, employeeNo: "", department: "", bankName: "", bankAccount: "",
   });
 
   const resetForm = () => {
-    setForm({ name: "", email: "", icNumber: "", position: "", taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: "", allowances: "", dateJoined: "", status: "ACTIVE", isForeignWorker: false, isPermanentResident: false, skbbkOptedOut: false, employeeNo: "", department: "", bankName: "", bankAccount: "" });
+    setForm({ name: "", email: "", icNumber: "", position: "", taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: "", allowances: "", dateJoined: "", status: "ACTIVE", isForeignWorker: false, isPermanentResident: false, dateOfBirth: "", skbbkOptedOut: false, employeeNo: "", department: "", bankName: "", bankAccount: "" });
     setEditingEmployee(null);
     setCustomItems([]);
   };
@@ -99,7 +99,7 @@ const Employees = () => {
       taxNumber: emp.taxNumber, epfNumber: emp.epfNumber, socsoNumber: emp.socsoNumber,
       eisNumber: emp.eisNumber, basicSalary: emp.basicSalary.toString(),
       allowances: emp.allowances.toString(), dateJoined: emp.dateJoined, status: emp.status,
-      isForeignWorker: emp.isForeignWorker || false, isPermanentResident: emp.isPermanentResident || false, skbbkOptedOut: emp.skbbkOptedOut || false,
+      isForeignWorker: emp.isForeignWorker || false, isPermanentResident: emp.isPermanentResident || false, dateOfBirth: emp.dateOfBirth || "", skbbkOptedOut: emp.skbbkOptedOut || false,
       employeeNo: emp.employeeNo || "", department: emp.department || "", bankName: emp.bankName || "", bankAccount: emp.bankAccount || "",
     });
     setCustomItems(emp.customPayItems ? [...emp.customPayItems] : []);
@@ -118,7 +118,7 @@ const Employees = () => {
       taxNumber: form.taxNumber.trim(), epfNumber: form.epfNumber.trim(), socsoNumber: form.socsoNumber.trim(),
       eisNumber: form.eisNumber.trim(), basicSalary: parseFloat(form.basicSalary),
       allowances: parseFloat(form.allowances) || 0, dateJoined: form.dateJoined, status: form.status,
-      isForeignWorker: form.isForeignWorker, isPermanentResident: !form.isForeignWorker && form.isPermanentResident, skbbkOptedOut: !form.isForeignWorker && form.skbbkOptedOut,
+      isForeignWorker: form.isForeignWorker, isPermanentResident: !form.isForeignWorker && form.isPermanentResident, dateOfBirth: form.isForeignWorker ? form.dateOfBirth : "", skbbkOptedOut: !form.isForeignWorker && form.skbbkOptedOut,
       employeeNo: form.employeeNo.trim(), department: form.department.trim(), bankName: form.bankName.trim(), bankAccount: form.bankAccount.trim(),
       customPayItems: validItems,
     };
@@ -247,7 +247,10 @@ const Employees = () => {
                   </div>
                   <Switch id="skbbk-opt-out" checked={!form.isForeignWorker && form.skbbkOptedOut} disabled={form.isForeignWorker} onCheckedChange={(v) => setForm({ ...form, skbbkOptedOut: v })} />
                 </div>
-                <EpfRateSummary employee={form} />
+                {form.isForeignWorker && (
+                  <div className="space-y-2"><Label htmlFor="date-of-birth">Date of Birth</Label><Input id="date-of-birth" type="date" value={form.dateOfBirth} onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })} /></div>
+                )}
+                <ContributionSummary employee={form} />
               </div>
 
               {/* Custom Earnings & Deductions */}

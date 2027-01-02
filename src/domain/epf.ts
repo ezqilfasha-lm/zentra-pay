@@ -1,3 +1,4 @@
+import { ageOnFirstOfMonth, type AgeSource } from "./age";
 import type { Employee, PayrollPeriod, StatutoryConfig } from "./types";
 
 export type EpfCategory =
@@ -8,7 +9,7 @@ export type EpfCategory =
   | "nonCitizenBeforeMandate"
   | "age75";
 
-type EpfEmployee = Pick<Employee, "icNumber" | "isForeignWorker" | "isPermanentResident">;
+type EpfEmployee = AgeSource & Pick<Employee, "isPermanentResident">;
 type EpfRates = Pick<StatutoryConfig, "epfEmployeeRate" | "epfEmployerRate" | "epfEmployerRateAbove5k">;
 
 // Sources: non-citizens, Act A1760 (EPF Act 1991, Third Schedule Part F); aged 60 and over,
@@ -24,12 +25,12 @@ const FIXED_RATES: Record<Exclude<EpfCategory, "standard">, EpfRates> = {
 const NON_CITIZEN_START: PayrollPeriod = { month: 10, year: 2025 };
 
 export function epfCategory(employee: EpfEmployee, period: PayrollPeriod): EpfCategory {
+  const age = ageOnFirstOfMonth(employee, period) ?? 0;
+  if (age >= 75) return "age75";
   if (employee.isForeignWorker) {
     return monthIndex(period) >= monthIndex(NON_CITIZEN_START) ? "nonCitizen" : "nonCitizenBeforeMandate";
   }
-  const age = ageOnFirstOfMonth(employee.icNumber, period);
-  if (age === undefined || age < 60) return "standard";
-  if (age >= 75) return "age75";
+  if (age < 60) return "standard";
   return employee.isPermanentResident ? "permanentResident60" : "citizen60";
 }
 
@@ -50,18 +51,6 @@ export function calculateEpf(
     epfEmployee: roundUp(chargeableWage * rates.epfEmployeeRate),
     epfEmployer: roundUp(chargeableWage * (wage <= 5000 ? rates.epfEmployerRate : rates.epfEmployerRateAbove5k)),
   };
-}
-
-// KWSP does not publish which month's wages a new rate starts from. Using the age on the 1st keeps
-// the old rate for the birthday month, so a wrong guess overpays instead of underpaying.
-export function ageOnFirstOfMonth(icNumber: string, period: PayrollPeriod): number | undefined {
-  const match = /^(\d{2})(\d{2})(\d{2})-?\d{2}-?\d{4}$/.exec(icNumber.trim());
-  if (!match) return undefined;
-  const [yearOfCentury, month, day] = match.slice(1).map(Number);
-  if (month < 1 || month > 12 || day < 1 || day > 31) return undefined;
-  const century = 2000 + yearOfCentury > period.year ? 1900 : 2000;
-  const hadBirthday = month < period.month || (month === period.month && day === 1);
-  return period.year - (century + yearOfCentury) - (hadBirthday ? 0 : 1);
 }
 
 function monthIndex({ month, year }: PayrollPeriod): number {

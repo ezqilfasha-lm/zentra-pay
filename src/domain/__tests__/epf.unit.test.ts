@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { ageOnFirstOfMonth, calculateEpf, epfCategory } from "@/domain/epf";
+import { ageOnFirstOfMonth } from "@/domain/age";
+import { calculateEpf, epfCategory } from "@/domain/epf";
 import { defaultStatutoryConfig, perkesoTable } from "@/domain/seedData";
 import { calculatePayroll } from "@/domain/payrollEngine";
 import { createEmployee } from "@/test-utils";
@@ -68,6 +69,11 @@ describe("EPF by employee group", () => {
     expect(epf(3000, { icNumber: "520102-10-1234" })).toEqual([0, 120]);
   });
 
+  it("a foreign worker keeps 2% from 60 and stops at 75", () => {
+    expect(epf(3000, { isForeignWorker: true, icNumber: "A1234567", dateOfBirth: "1965-03-10" })).toEqual([60, 60]);
+    expect(epf(3000, { isForeignWorker: true, icNumber: "A1234567", dateOfBirth: "1951-12-31" })).toEqual([0, 0]);
+  });
+
   it("custom company rates apply only to the standard group", () => {
     const custom = { ...defaultStatutoryConfig, epfEmployeeRate: 0.12, epfEmployerRate: 0.15 };
     expect(epf(3000, {}, JAN_2027, custom)).toEqual([360, 450]);
@@ -93,12 +99,12 @@ describe("age from the IC number", () => {
   });
 
   it("reads the century from the pay period and accepts an IC without dashes", () => {
-    expect(ageOnFirstOfMonth("050310101234", JAN_2027)).toBe(21);
-    expect(ageOnFirstOfMonth("650310101234", JAN_2027)).toBe(61);
+    expect(ageOnFirstOfMonth({ icNumber: "050310101234" }, JAN_2027)).toBe(21);
+    expect(ageOnFirstOfMonth({ icNumber: "650310101234" }, JAN_2027)).toBe(61);
   });
 
   it.each(["", "A1234567", "651310-10-1234", "650300-10-1234", "650310-10"])("does not guess an age from %j", (ic) => {
-    expect(ageOnFirstOfMonth(ic, JAN_2027)).toBeUndefined();
+    expect(ageOnFirstOfMonth({ icNumber: ic }, JAN_2027)).toBeUndefined();
     expect(category(ic, 1)).toBe("standard");
   });
 });

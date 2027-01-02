@@ -77,8 +77,16 @@ describe("seedData", () => {
         expect(curr.maxWage).toBeGreaterThan(prev.maxWage);
         expect(curr.socsoEmployee).toBeGreaterThan(prev.socsoEmployee);
         expect(curr.socsoEmployer).toBeGreaterThan(prev.socsoEmployer);
+        expect(curr.socsoEmployerFrom60).toBeGreaterThan(prev.socsoEmployerFrom60);
         expect(curr.skbbkEmployee).toBeGreaterThan(prev.skbbkEmployee);
         expect(curr.eisEachSide).toBeGreaterThan(prev.eisEachSide);
+      }
+    });
+
+    it("the share from age 60 is 1.25% of the middle of each band, to the nearest 10 sen", () => {
+      for (let i = 1; i < perkesoTable.length; i++) {
+        const middle = (perkesoTable[i - 1].maxWage + perkesoTable[i].maxWage) / 2;
+        expect(Math.abs(perkesoTable[i].socsoEmployerFrom60 - middle * 0.0125)).toBeLessThanOrEqual(0.0501);
       }
     });
 

@@ -99,6 +99,59 @@ describe("statutory reference values", () => {
     });
   });
 
+  describe("SOCSO and EIS from age 60 (official PERKESO second category)", () => {
+    const aged60 = { icNumber: "650310-10-1234" };
+
+    it.each([
+      [30, 0.3, 0.2],
+      [50, 0.5, 0.3],
+      [1000, 11.9, 7.15],
+      [1700, 20.6, 12.35],
+      [3000, 36.9, 22.15],
+      [3000.01, 38.1, 22.85],
+      [5000, 61.9, 37.15],
+      [6000, 74.4, 44.65],
+      [8000, 74.4, 44.65],
+    ])("RM%s → employer %s, employee pays only Lindung 24 Jam %s", (wage, employer, skbbk) => {
+      const r = run(wage, aged60);
+      expect(r.deductions).toMatchObject({ socsoEmployee: 0, eisEmployee: 0, skbbkEmployee: skbbk });
+      expect(r.employerContributions).toMatchObject({ socsoEmployer: employer, eisEmployer: 0 });
+    });
+
+    it("has nothing to pay on a zero wage", () => {
+      expect(run(0, aged60).employerContributions).toEqual({ epfEmployer: 0, socsoEmployer: 0, eisEmployer: 0 });
+    });
+
+    it("starts the month after the 60th birthday", () => {
+      const turns60InJuly = { icNumber: "660702-10-1234" };
+      expect(run(3000, turns60InJuly, { month: 7, year: 2026 }).deductions).toMatchObject({ socsoEmployee: 14.75, eisEmployee: 5.9 });
+      expect(run(3000, turns60InJuly, { month: 8, year: 2026 }).deductions).toMatchObject({ socsoEmployee: 0, eisEmployee: 0 });
+    });
+
+    it("gives the whole payslip for a citizen aged 60+ on RM3,000", () => {
+      const r = run(3000, aged60);
+      expect(r.deductions).toMatchObject({ epfEmployee: 0, socsoEmployee: 0, eisEmployee: 0, skbbkEmployee: 22.15 });
+      expect(r.employerContributions).toEqual({ epfEmployer: 120, socsoEmployer: 36.9, eisEmployer: 0 });
+      expect(r.netPay).toBeCloseTo(3000 - 22.15 - r.deductions.pcb, 2);
+    });
+
+    it("continues SOCSO and Lindung 24 Jam after 75", () => {
+      const r = run(3000, { icNumber: "500310-10-1234" });
+      expect(r.employerContributions).toEqual({ epfEmployer: 0, socsoEmployer: 36.9, eisEmployer: 0 });
+      expect(r.deductions.skbbkEmployee).toBe(22.15);
+    });
+
+    it("uses the date of birth for a foreign worker and ignores the document number", () => {
+      const foreign = { isForeignWorker: true, icNumber: "650310-10-1234" };
+      expect(run(3000, { ...foreign, dateOfBirth: "1965-03-10" })).toMatchObject({
+        deductions: { epfEmployee: 60, socsoEmployee: 0, eisEmployee: 0, skbbkEmployee: 22.15 },
+        employerContributions: { epfEmployer: 60, socsoEmployer: 36.9, eisEmployer: 0 },
+      });
+      expect(run(3000, { ...foreign, dateOfBirth: "1990-03-10" }).deductions.socsoEmployee).toBe(14.75);
+      expect(run(3000, foreign).deductions.socsoEmployee).toBe(14.75);
+    });
+  });
+
   describe("Lindung 24 Jam / SKBBK (employee only, from June 2026)", () => {
     it.each([
       [30, 0.2],

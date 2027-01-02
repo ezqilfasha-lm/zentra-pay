@@ -8,6 +8,7 @@ import type {
   PayslipEmployerContributions,
   CustomPayItem,
 } from "./types";
+import { ageOnFirstOfMonth } from "./age";
 import { calculateEpf } from "./epf";
 
 interface PayrollInput {
@@ -81,9 +82,10 @@ export function calculatePayroll(
   const { epfEmployee, epfEmployer } = calculateEpf(epfWage, input.employee, input.period, config);
 
   const band = findWageBand(statutoryGross, perkesoTable);
-  const socsoEmployee = band?.socsoEmployee ?? 0;
-  const socsoEmployer = band?.socsoEmployer ?? 0;
-  const eisEachSide = input.employee.isForeignWorker ? 0 : band?.eisEachSide ?? 0;
+  const aged60 = (ageOnFirstOfMonth(input.employee, input.period) ?? 0) >= 60;
+  const socsoEmployee = aged60 ? 0 : band?.socsoEmployee ?? 0;
+  const socsoEmployer = (aged60 ? band?.socsoEmployerFrom60 : band?.socsoEmployer) ?? 0;
+  const eisEachSide = aged60 || input.employee.isForeignWorker ? 0 : band?.eisEachSide ?? 0;
   const skbbkEmployee = contributesToSkbbk(input.employee, input.period) ? band?.skbbkEmployee ?? 0 : 0;
 
   // PCB (progressive on annual chargeable income after standard reliefs)

@@ -245,6 +245,22 @@ describe("Lindung 24 Jam", () => {
     expect(callsTo("employees", "update")[0].payload).toEqual({ is_permanent_resident: false });
   });
 
+  it("saves, updates and clears the date of birth", async () => {
+    db.respond = ({ payload }) => ({ data: createDbEmployeeRow(payload) });
+    const { id, companyId, createdAt, ...newEmployee } = activeEmployee();
+
+    await usePayrollStore.getState().addEmployee({ ...newEmployee, dateOfBirth: "" }, "comp-test");
+    expect(callsTo("employees", "insert")[0].payload).toMatchObject({ date_of_birth: null });
+
+    const saved = usePayrollStore.getState().employees[0];
+    await usePayrollStore.getState().updateEmployee(saved.id, { dateOfBirth: "1965-03-10" });
+    expect(callsTo("employees", "update")[0].payload).toEqual({ date_of_birth: "1965-03-10" });
+    expect(usePayrollStore.getState().employees[0].dateOfBirth).toBe("1965-03-10");
+
+    await usePayrollStore.getState().updateEmployee(saved.id, { dateOfBirth: "" });
+    expect(callsTo("employees", "update")[1].payload).toEqual({ date_of_birth: null });
+  });
+
   it("saves the employee's foreign-worker and opt-out status", async () => {
     db.respond = ({ payload }) => ({ data: createDbEmployeeRow(payload) });
     const { id, companyId, createdAt, ...newEmployee } = activeEmployee();

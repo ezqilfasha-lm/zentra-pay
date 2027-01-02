@@ -11,8 +11,8 @@ For infrastructure provisioning (first deploy, secrets, SMTP) see [DEPLOYMENT.md
 
 - Instance deployed: Vercel frontend + one Supabase project, with secrets set
   (`ANTHROPIC_API_KEY`, `RESEND_*`, `ALLOWED_ORIGINS`).
-- **Supabase Auth → SMTP** is optional for now. The app sends no password-reset or invite
-  emails; see [Known gaps](#known-gaps-when-selling-at-scale).
+- **Supabase Auth → SMTP configured** with the verified sending domain. Forgotten-password
+  emails need it: without it, Supabase only emails members of the vendor's own Supabase team.
 - The **first-ever user is auto-assigned `super_admin`** by the `handle_new_user` trigger.
   That is the *vendor* admin account — it can see all companies and use the Companies and
   User Management screens. It is kept in-house, never given to a customer.
@@ -99,8 +99,6 @@ where user_id = (select id from auth.users where email = '<their-email>');
 
 ## Known gaps when selling at scale
 
-- **No forgotten-password flow.** Users can change a password they know, but cannot reset one
-  they have forgotten. The vendor has to set a new one in Supabase.
 - **Customers cannot create their own logins.** Every new user goes through the vendor.
 - **No billing or entitlement gating.** There is no subscription, payment, or seat limit in
   the app, so a non-paying tenant is not auto-locked. Handle billing out-of-band or add an

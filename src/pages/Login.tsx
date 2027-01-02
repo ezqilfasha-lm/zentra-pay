@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { darkFieldClass } from "@/components/AuthCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,9 +16,6 @@ interface Company {
 }
 
 const monthlySteps = ["Run payroll", "Review", "Finalize", "Send payslips"];
-
-const darkFieldClass =
-  "h-[50px] rounded-[14px] border-white/20 bg-white/[0.08] text-[15px] text-white placeholder:text-[#AEB9CC] focus-visible:ring-mint focus-visible:ring-offset-0 focus:ring-mint focus:ring-offset-0";
 
 export default function Login() {
   const [loading, setLoading] = useState(false);
@@ -142,7 +140,10 @@ export default function Login() {
             <Input id="login-email" name="email" type="email" required placeholder="you@company.com" className={darkFieldClass} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="login-password" className="text-[13px] text-[#DCE3EE]">Password</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="login-password" className="text-[13px] text-[#DCE3EE]">Password</Label>
+              <Link to="/forgot-password" className="text-[13px] font-medium text-mint hover:underline">Forgot password?</Link>
+            </div>
             <Input id="login-password" name="password" type="password" required className={darkFieldClass} />
           </div>
           <Button type="submit" variant="mint" className="h-[50px] w-full text-[15px]" disabled={loading}>

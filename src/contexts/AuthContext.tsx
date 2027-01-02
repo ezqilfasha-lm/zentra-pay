@@ -15,6 +15,7 @@ interface AuthContextType {
   session: Session | null;
   role: string | null;
   loading: boolean;
+  passwordRecovery: boolean;
   modulePermissions: ModulePermissions;
   signOut: () => Promise<void>;
   refreshPermissions: () => Promise<void>;
@@ -33,6 +34,7 @@ const AuthContext = createContext<AuthContextType>({
   session: null,
   role: null,
   loading: true,
+  passwordRecovery: false,
   modulePermissions: defaultPermissions,
   signOut: async () => {},
   refreshPermissions: async () => {},
@@ -73,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<string | null>(null);
   const [modulePermissions, setModulePermissions] = useState<ModulePermissions>(defaultPermissions);
   const [loading, setLoading] = useState(true);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [companyId, setCompanyId] = useState<string | null>(null);
   const [activeCompanyId, setActiveCompanyId] = useState<string | null>(null);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -130,7 +133,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
+      async (event, session) => {
+        if (event === "PASSWORD_RECOVERY") setPasswordRecovery(true);
+        if (event === "SIGNED_OUT") setPasswordRecovery(false);
         setSession(session);
         setUser(session?.user ?? null);
 
@@ -174,7 +179,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider value={{
-      user, session, role, loading, modulePermissions, signOut, refreshPermissions,
+      user, session, role, loading, passwordRecovery, modulePermissions, signOut, refreshPermissions,
       isSuperAdmin, companyId, activeCompanyId, setActiveCompanyId: handleSetActiveCompany,
       companies, refreshCompanies,
     }}>

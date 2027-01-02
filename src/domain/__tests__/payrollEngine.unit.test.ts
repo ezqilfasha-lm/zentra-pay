@@ -66,6 +66,23 @@ describe("payrollEngine — calculatePayroll", () => {
 
   // ─── EPF Calculation ───────────────────────────────────────────────
   describe("EPF calculation", () => {
+    it("leaves overtime out of EPF but keeps it in SOCSO and EIS", () => {
+      const employee = createEmployee({ basicSalary: 3000, allowances: 0 });
+      const run = (overtime: number) =>
+        calculatePayroll({ period: SKBBK_PERIOD, employee, overtime }, defaultStatutoryConfig, perkesoTable);
+
+      expect(run(400).deductions.epfEmployee).toBe(330);
+      expect(run(400).employerContributions.epfEmployer).toBe(390);
+      expect(run(400).deductions.socsoEmployee).toBeGreaterThan(run(0).deductions.socsoEmployee);
+      expect(run(400).deductions.eisEmployee).toBeGreaterThan(run(0).deductions.eisEmployee);
+    });
+
+    it("does not let overtime move the employer to the rate for wages above RM5,000", () => {
+      const employee = createEmployee({ basicSalary: 4900, allowances: 0 });
+      const result = calculatePayroll({ period: SKBBK_PERIOD, employee, overtime: 400 }, defaultStatutoryConfig, perkesoTable);
+      expect(result.employerContributions.epfEmployer).toBe(637);
+    });
+
     it("calculates EPF employee contribution at 11%", () => {
       const emp = createEmployee({ basicSalary: 3000, allowances: 500 });
       const result = calculatePayroll({ period: SKBBK_PERIOD, employee: emp }, defaultStatutoryConfig, perkesoTable);

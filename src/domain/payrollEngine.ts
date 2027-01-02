@@ -8,6 +8,7 @@ import type {
   PayslipEmployerContributions,
   CustomPayItem,
 } from "./types";
+import { calculateEpf } from "./epf";
 
 interface PayrollInput {
   employee: Employee;
@@ -77,9 +78,7 @@ export function calculatePayroll(
   const grossPay = baseGross + statutoryCustomEarnings + nonStatutoryCustomEarnings;
 
   const epfWage = statutoryGross - earnings.overtime;
-  const epfEmployerRate = epfWage <= 5000 ? config.epfEmployerRate : config.epfEmployerRateAbove5k;
-  const epfEmployee = epfContribution(epfWage, config.epfEmployeeRate);
-  const epfEmployer = epfContribution(epfWage, epfEmployerRate);
+  const { epfEmployee, epfEmployer } = calculateEpf(epfWage, input.employee, input.period, config);
 
   const band = findWageBand(statutoryGross, perkesoTable);
   const socsoEmployee = band?.socsoEmployee ?? 0;
@@ -134,18 +133,6 @@ function resolveAmount(item: CustomPayItem, basicSalary: number): number {
     return Math.round(basicSalary * (item.amount / 100) * 100) / 100;
   }
   return item.amount;
-}
-
-// EPF Third Schedule: contributions are set per wage band (RM20 wide up to RM5,000, RM100 wide
-// up to RM20,000), not on the exact wage. Above RM20,000 the exact wage applies.
-function epfContribution(wage: number, rate: number): number {
-  const bandWidth = wage <= 5000 ? 20 : 100;
-  const chargeableWage = wage <= 20000 ? roundUp(wage / bandWidth) * bandWidth : wage;
-  return roundUp(chargeableWage * rate);
-}
-
-function roundUp(value: number): number {
-  return Math.ceil(value - 1e-9) || 0;
 }
 
 function findWageBand(wage: number, table: PerkesoWageBand[]): PerkesoWageBand | undefined {

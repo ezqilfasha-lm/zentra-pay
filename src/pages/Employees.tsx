@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Plus, Search, Edit, Trash2, FileText, CirclePlus, X, Loader2 } from "lucide-react";
+import { EpfRateSummary } from "@/components/EpfRateSummary";
 import type { Employee, EmployeeStatus, CustomPayItem, CustomItemType, CustomItemFrequency } from "@/domain/types";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
@@ -80,11 +81,11 @@ const Employees = () => {
   );
 
   const [form, setForm] = useState({
-    name: "", email: "", icNumber: "", position: "", taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: "", allowances: "", dateJoined: "", status: "ACTIVE" as EmployeeStatus, isForeignWorker: false, skbbkOptedOut: false, employeeNo: "", department: "", bankName: "", bankAccount: "",
+    name: "", email: "", icNumber: "", position: "", taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: "", allowances: "", dateJoined: "", status: "ACTIVE" as EmployeeStatus, isForeignWorker: false, isPermanentResident: false, skbbkOptedOut: false, employeeNo: "", department: "", bankName: "", bankAccount: "",
   });
 
   const resetForm = () => {
-    setForm({ name: "", email: "", icNumber: "", position: "", taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: "", allowances: "", dateJoined: "", status: "ACTIVE", isForeignWorker: false, skbbkOptedOut: false, employeeNo: "", department: "", bankName: "", bankAccount: "" });
+    setForm({ name: "", email: "", icNumber: "", position: "", taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: "", allowances: "", dateJoined: "", status: "ACTIVE", isForeignWorker: false, isPermanentResident: false, skbbkOptedOut: false, employeeNo: "", department: "", bankName: "", bankAccount: "" });
     setEditingEmployee(null);
     setCustomItems([]);
   };
@@ -98,7 +99,7 @@ const Employees = () => {
       taxNumber: emp.taxNumber, epfNumber: emp.epfNumber, socsoNumber: emp.socsoNumber,
       eisNumber: emp.eisNumber, basicSalary: emp.basicSalary.toString(),
       allowances: emp.allowances.toString(), dateJoined: emp.dateJoined, status: emp.status,
-      isForeignWorker: emp.isForeignWorker || false, skbbkOptedOut: emp.skbbkOptedOut || false,
+      isForeignWorker: emp.isForeignWorker || false, isPermanentResident: emp.isPermanentResident || false, skbbkOptedOut: emp.skbbkOptedOut || false,
       employeeNo: emp.employeeNo || "", department: emp.department || "", bankName: emp.bankName || "", bankAccount: emp.bankAccount || "",
     });
     setCustomItems(emp.customPayItems ? [...emp.customPayItems] : []);
@@ -117,7 +118,7 @@ const Employees = () => {
       taxNumber: form.taxNumber.trim(), epfNumber: form.epfNumber.trim(), socsoNumber: form.socsoNumber.trim(),
       eisNumber: form.eisNumber.trim(), basicSalary: parseFloat(form.basicSalary),
       allowances: parseFloat(form.allowances) || 0, dateJoined: form.dateJoined, status: form.status,
-      isForeignWorker: form.isForeignWorker, skbbkOptedOut: !form.isForeignWorker && form.skbbkOptedOut,
+      isForeignWorker: form.isForeignWorker, isPermanentResident: !form.isForeignWorker && form.isPermanentResident, skbbkOptedOut: !form.isForeignWorker && form.skbbkOptedOut,
       employeeNo: form.employeeNo.trim(), department: form.department.trim(), bankName: form.bankName.trim(), bankAccount: form.bankAccount.trim(),
       customPayItems: validItems,
     };
@@ -228,9 +229,16 @@ const Employees = () => {
                 <div className="flex items-center justify-between rounded-lg border p-3">
                   <div>
                     <Label htmlFor="foreign-worker">Foreign worker</Label>
-                    <p className="text-xs text-muted-foreground mt-0.5">No EIS; Lindung 24 Jam is mandatory</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">On a work pass. EPF is 2% each, no EIS, and Lindung 24 Jam is mandatory</p>
                   </div>
                   <Switch id="foreign-worker" checked={form.isForeignWorker} onCheckedChange={(v) => setForm({ ...form, isForeignWorker: v })} />
+                </div>
+                <div className="flex items-center justify-between rounded-lg border p-3">
+                  <div>
+                    <Label htmlFor="permanent-resident">Permanent resident</Label>
+                    <p className="text-xs text-muted-foreground mt-0.5">Not a citizen. Changes EPF from age 60</p>
+                  </div>
+                  <Switch id="permanent-resident" checked={!form.isForeignWorker && form.isPermanentResident} disabled={form.isForeignWorker} onCheckedChange={(v) => setForm({ ...form, isPermanentResident: v })} />
                 </div>
                 <div className="flex items-center justify-between rounded-lg border p-3">
                   <div>
@@ -239,6 +247,7 @@ const Employees = () => {
                   </div>
                   <Switch id="skbbk-opt-out" checked={!form.isForeignWorker && form.skbbkOptedOut} disabled={form.isForeignWorker} onCheckedChange={(v) => setForm({ ...form, skbbkOptedOut: v })} />
                 </div>
+                <EpfRateSummary employee={form} />
               </div>
 
               {/* Custom Earnings & Deductions */}

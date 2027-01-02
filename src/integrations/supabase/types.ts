@@ -229,6 +229,7 @@ export type Database = {
           ic_number: string
           id: string
           is_foreign_worker: boolean
+          is_permanent_resident: boolean
           name: string
           position: string
           skbbk_opted_out: boolean
@@ -257,6 +258,7 @@ export type Database = {
           ic_number: string
           id?: string
           is_foreign_worker?: boolean
+          is_permanent_resident?: boolean
           name: string
           position?: string
           skbbk_opted_out?: boolean
@@ -285,6 +287,7 @@ export type Database = {
           ic_number?: string
           id?: string
           is_foreign_worker?: boolean
+          is_permanent_resident?: boolean
           name?: string
           position?: string
           skbbk_opted_out?: boolean

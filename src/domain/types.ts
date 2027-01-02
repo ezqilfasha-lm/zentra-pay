@@ -49,6 +49,7 @@ export interface Employee {
   status: EmployeeStatus;
   deleted?: boolean;
   isForeignWorker?: boolean;
+  isPermanentResident?: boolean;
   skbbkOptedOut?: boolean;
   customPayItems?: CustomPayItem[];
   employeeNo?: string;

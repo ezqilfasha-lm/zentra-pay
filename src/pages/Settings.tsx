@@ -675,6 +675,10 @@ const Settings = () => {
               <Input value="PERKESO schedule (RM6,000 ceiling)" readOnly className="bg-muted tabular-nums" />
             </div>
           </div>
+          <p className="text-xs text-muted-foreground mt-4">
+            These EPF rates are for citizens and permanent residents under 60. Foreign workers and employees aged 60 and
+            over use their own official rates, which can't be changed here.
+          </p>
           <Separator className="my-4" />
           <div className="flex items-center justify-between">
             <div>

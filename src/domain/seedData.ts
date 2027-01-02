@@ -120,7 +120,7 @@ export const defaultStatutoryConfig: StatutoryConfig = {
 //   • EIS — "Rate of Contribution Employment Insurance System (Act 800)"
 //     perkeso.gov.my/images/dokumen/151124-Rate%20Contribution%20ACT%20800.pdf
 //
-// Not modelled: the second category (employees aged 60 and above), and the higher SKBBK
+// Not modelled: the SOCSO second category (employees aged 60 and above), and the higher SKBBK
 // schedules due from June 2028 and June 2031.
 export const perkesoTable: PerkesoWageBand[] = [
   { maxWage: 30, socsoEmployee: 0.10, socsoEmployer: 0.40, skbbkEmployee: 0.20, eisEachSide: 0.05 },

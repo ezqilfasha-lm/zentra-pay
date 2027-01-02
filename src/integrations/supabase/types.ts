@@ -108,6 +108,7 @@ export type Database = {
       }
       backups: {
         Row: {
+          company_id: string | null
           created_at: string
           file_name: string
           file_size: number | null
@@ -118,6 +119,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          company_id?: string | null
           created_at?: string
           file_name: string
           file_size?: number | null
@@ -128,6 +130,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          company_id?: string | null
           created_at?: string
           file_name?: string
           file_size?: number | null
@@ -137,7 +140,15 @@ export type Database = {
           storage_path?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "backups_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       companies: {
         Row: {
@@ -201,6 +212,8 @@ export type Database = {
       employees: {
         Row: {
           allowances: number
+          bank_account: string
+          bank_name: string
           basic_salary: number
           company_id: string | null
           created_at: string
@@ -208,8 +221,10 @@ export type Database = {
           custom_role_id: string | null
           date_joined: string | null
           deleted: boolean
+          department: string
           eis_number: string
           email: string | null
+          employee_no: string
           epf_number: string
           ic_number: string
           id: string
@@ -225,6 +240,8 @@ export type Database = {
         }
         Insert: {
           allowances?: number
+          bank_account?: string
+          bank_name?: string
           basic_salary?: number
           company_id?: string | null
           created_at?: string
@@ -232,8 +249,10 @@ export type Database = {
           custom_role_id?: string | null
           date_joined?: string | null
           deleted?: boolean
+          department?: string
           eis_number?: string
           email?: string | null
+          employee_no?: string
           epf_number?: string
           ic_number: string
           id?: string
@@ -249,6 +268,8 @@ export type Database = {
         }
         Update: {
           allowances?: number
+          bank_account?: string
+          bank_name?: string
           basic_salary?: number
           company_id?: string | null
           created_at?: string
@@ -256,8 +277,10 @@ export type Database = {
           custom_role_id?: string | null
           date_joined?: string | null
           deleted?: boolean
+          department?: string
           eis_number?: string
           email?: string | null
+          employee_no?: string
           epf_number?: string
           ic_number?: string
           id?: string
@@ -413,6 +436,7 @@ export type Database = {
           created_at: string
           deductions: Json
           earnings: Json
+          employee_details: Json | null
           employee_id: string
           employer_contributions: Json
           gross_pay: number
@@ -427,6 +451,7 @@ export type Database = {
           created_at?: string
           deductions?: Json
           earnings?: Json
+          employee_details: Json | null
           employee_id: string
           employer_contributions?: Json
           gross_pay?: number
@@ -441,6 +466,7 @@ export type Database = {
           created_at?: string
           deductions?: Json
           earnings?: Json
+          employee_details?: Json | null
           employee_id?: string
           employer_contributions?: Json
           gross_pay?: number
@@ -544,6 +570,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      export_company_backup: { Args: { _company_id: string }; Returns: Json }
       get_user_company_id: { Args: { _user_id: string }; Returns: string }
       list_login_companies: {
         Args: Record<PropertyKey, never>
@@ -556,6 +583,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      restore_company_backup: { Args: { _company_id: string; _payload: Json }; Returns: Json }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user" | "super_admin"

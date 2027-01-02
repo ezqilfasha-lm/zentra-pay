@@ -49,7 +49,7 @@ This applies every migration in `supabase/migrations/`, which creates:
   `user_roles` row on every new auth user. **The first ever user becomes
   `super_admin`; everyone after is `user`.**
 - storage buckets: **`payslips` (private, per-company folder `<companyId>/<id>.pdf`)** and
-  **`backups` (private, per-user)**
+  **`backups` (private, per-company folder `<companyId>/<file>`)**
 
 > Gotcha: the migration that runs `ALTER TYPE app_role ADD VALUE 'super_admin'`
 > is in its own file, so it commits before later migrations use the value. If
@@ -180,7 +180,7 @@ these before go-live:
 
 4. **Statutory accuracy.** ✅ SOCSO, EIS and Lindung 24 Jam (SKBBK) use the official
    PERKESO wage-band schedules (RM6,000 ceiling; sources cited in
-   `src/domain/seedData.ts`), EPF applies Third-Schedule whole-ringgit rounding, and PCB
+   `src/domain/seedData.ts`), EPF follows the Third Schedule wage bands and leaves out overtime, and PCB
    subtracts standard reliefs. Checkpoints are pinned in
    `src/domain/__tests__/statutory-reference.unit.test.ts`. **Still not modelled:**
    - PCB is a labelled estimate, not the cumulative LHDN MTD (no marital category /
@@ -199,8 +199,10 @@ these before go-live:
 6. **Backup/restore.** ✅ Hardened: `restore-backup` now runs the wipe+restore in a
    single transaction via a SECURITY DEFINER function with an explicit column whitelist
    (no partial-loss window, no mass-assignment), and `generate-backup` neutralizes CSV
-   formula injection. ⚠️ Still scoped by `user_id` (not `company_id`) — re-scope if you
-   need company-wide backups in the multi-tenant model.
+   formula injection. ✅ Both work on one company at a time (`20261228100001`): a backup
+   names its company, and a restore refuses any other company's file. Backups made before
+   this change cannot be restored, because they may be incomplete. Backups cover employees,
+   payroll runs and payslips only, and nothing creates them automatically.
 
 ---
 
@@ -223,6 +225,8 @@ private, and corrects the statutory math. Deploy it as one unit in this order.
 | `...100007` | `restore_user_backup(jsonb)` transactional, column-whitelisted restore function |
 | `20261211100001` | adds `employees.deleted` (soft delete, issue #13) and re-creates `restore_user_backup` with `deleted` whitelisted |
 | `20261211100002` | adds `employees.is_foreign_worker` and `employees.skbbk_opted_out` (Lindung 24 Jam) and re-creates `restore_user_backup` with both whitelisted |
+| `20261228100001` | adds `backups.company_id`, `export_company_backup` and `restore_company_backup`, limits backup records and files to the company's admins, and removes `restore_user_backup` |
+| `20261230100001` | adds `payslips.employee_details`, a copy of the employee's printed details saved when the payroll run is finalized; already finalized payslips get the details on record when it is applied |
 
 ### D2. Ordering constraint (important)
 The bucket migration (`...100004`) changes the storage path to `<companyId>/<id>.pdf` and
@@ -234,6 +238,17 @@ The employee-column migrations (`20261211100001`, `20261211100002`) must be appl
 **before** the frontend and `payroll-chat` that use them: removing an employee sets
 `employees.deleted`, saving one writes the Lindung 24 Jam fields, and the AI chat filters on
 `deleted`. Without the columns, all three fail.
+
+Apply `20261228100001`, then redeploy `generate-backup` and `restore-backup`, then deploy the
+frontend. Until all three are live, restore shows an error and changes nothing, and a backup
+made by the old `generate-backup` cannot be restored later. Make a new backup of every company
+afterwards.
+
+Apply `20261230100001` before the frontend. It needs no function redeploy, and older backups can
+still be restored.
+
+To test the migrations and access rules on a temporary local PostgreSQL, put its `bin` folder
+on `PATH` and run `bash supabase/tests/run_local.sh`. GitHub also runs this on every pull request.
 
 ### D3. New secret
 Set `ALLOWED_ORIGINS` (A6) to your production origin(s), comma-separated. If unset, CORS

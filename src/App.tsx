@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { ThemeProvider } from "next-themes";
 import { Loader2 } from "lucide-react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -26,34 +27,36 @@ const NotFound = lazy(() => import("./pages/NotFound"));
 const queryClient = new QueryClient();
 
 const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter>
-        <AuthProvider>
-          <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}>
-            <Routes>
-              <Route path="/login" element={<Login />} />
-              <Route path="/forgot-password" element={<ForgotPassword />} />
-              <Route path="/reset-password" element={<ResetPassword />} />
-              <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-              <Route path="/employees" element={<ProtectedRoute requiredModule="employees"><Employees /></ProtectedRoute>} />
-              <Route path="/payroll" element={<ProtectedRoute requiredModule="payroll"><Payroll /></ProtectedRoute>} />
-              <Route path="/payslips" element={<ProtectedRoute requiredModule="payslips"><Payslips /></ProtectedRoute>} />
-              <Route path="/attendance" element={<ProtectedRoute requiredModule="attendance"><Attendance /></ProtectedRoute>} />
-              <Route path="/leave" element={<ProtectedRoute requiredModule="leave"><Leave /></ProtectedRoute>} />
-              <Route path="/announcements" element={<ProtectedRoute requiredModule="announcements"><Announcements /></ProtectedRoute>} />
-              <Route path="/settings" element={<ProtectedRoute requiredModule="settings"><Settings /></ProtectedRoute>} />
-              <Route path="/user-management" element={<ProtectedRoute allowedRoles={["super_admin"]}><UserManagement /></ProtectedRoute>} />
-              <Route path="/companies" element={<ProtectedRoute allowedRoles={["super_admin"]}><CompanyManagement /></ProtectedRoute>} />
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </Suspense>
-        </AuthProvider>
-      </BrowserRouter>
-    </TooltipProvider>
-  </QueryClientProvider>
+  <ThemeProvider attribute="class" storageKey="zentrapay-theme" disableTransitionOnChange>
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <BrowserRouter>
+          <AuthProvider>
+            <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}>
+              <Routes>
+                <Route path="/login" element={<Login />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
+                <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+                <Route path="/employees" element={<ProtectedRoute requiredModule="employees"><Employees /></ProtectedRoute>} />
+                <Route path="/payroll" element={<ProtectedRoute requiredModule="payroll"><Payroll /></ProtectedRoute>} />
+                <Route path="/payslips" element={<ProtectedRoute requiredModule="payslips"><Payslips /></ProtectedRoute>} />
+                <Route path="/attendance" element={<ProtectedRoute requiredModule="attendance"><Attendance /></ProtectedRoute>} />
+                <Route path="/leave" element={<ProtectedRoute requiredModule="leave"><Leave /></ProtectedRoute>} />
+                <Route path="/announcements" element={<ProtectedRoute requiredModule="announcements"><Announcements /></ProtectedRoute>} />
+                <Route path="/settings" element={<ProtectedRoute requiredModule="settings"><Settings /></ProtectedRoute>} />
+                <Route path="/user-management" element={<ProtectedRoute allowedRoles={["super_admin"]}><UserManagement /></ProtectedRoute>} />
+                <Route path="/companies" element={<ProtectedRoute allowedRoles={["super_admin"]}><CompanyManagement /></ProtectedRoute>} />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </Suspense>
+          </AuthProvider>
+        </BrowserRouter>
+      </TooltipProvider>
+    </QueryClientProvider>
+  </ThemeProvider>
 );
 
 export default App;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { payslipEmployeePosition, FORMER_EMPLOYEE_LABEL } from "@/domain/payslipEmployee";
+import { payslipEmployeePosition, withFinalizedDetails, FORMER_EMPLOYEE_LABEL } from "@/domain/payslipEmployee";
 import { demoEmployees, generateDemoPayroll } from "@/domain/seedData";
 import type { Payslip } from "@/domain/types";
 
@@ -19,5 +19,18 @@ describe("payslipEmployeePosition", () => {
 
   it("is blank when the payslip has no employee record", () => {
     expect(payslipEmployeePosition({ ...payslip, employee: undefined })).toBe("");
+  });
+});
+
+describe("withFinalizedDetails", () => {
+  it("prefers the finalized details and keeps everything else current", () => {
+    const current = { ...demoEmployees[0], position: "Matron", email: "new@example.com" };
+
+    expect(withFinalizedDetails(current, { position: "Nurse" })).toEqual({ ...current, position: "Nurse" });
+  });
+
+  it("uses the current record when nothing was finalized", () => {
+    expect(withFinalizedDetails(demoEmployees[0], undefined)).toEqual(demoEmployees[0]);
+    expect(withFinalizedDetails(undefined, { position: "Nurse" })).toBeUndefined();
   });
 });

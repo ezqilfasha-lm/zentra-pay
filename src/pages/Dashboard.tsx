@@ -2,6 +2,7 @@ import { AppLayout } from "@/components/AppLayout";
 import { StatCard } from "@/components/StatCard";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { useAuth } from "@/contexts/AuthContext";
+import { payTrendLabel } from "@/domain/payTrend";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2 } from "lucide-react";
@@ -92,6 +93,11 @@ const Dashboard = () => {
   const amount = (n: number) => n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const periodLabel = `${monthNames[lastMonth]} ${lastMonthYear}`;
+
+  const monthBefore = new Date(lastMonthYear, lastMonth - 2, 1);
+  const runBefore = payrollRuns.find((r) => r.month === monthBefore.getMonth() + 1 && r.year === monthBefore.getFullYear());
+  const grossBefore = payslips.filter((p) => p.payrollRunId === runBefore?.id).reduce((s, p) => s + p.grossPay, 0);
+  const grossTrend = payTrendLabel(totalGross, grossBefore, monthNames[monthBefore.getMonth() + 1]);
 
   const sum = (pick: (p: (typeof latestPayslips)[number]) => number) => latestPayslips.reduce((s, p) => s + pick(p), 0);
   const remittance = [
@@ -186,7 +192,7 @@ const Dashboard = () => {
             )}
             {canSee("payroll") && (
               <>
-                <StatCard title="Gross pay" value={fmt(totalGross)} subtitle="Salary and allowances" />
+                <StatCard title="Gross pay" value={fmt(totalGross)} subtitle={grossTrend ?? "Salary and allowances"} />
                 <StatCard title="Employee deductions" value={fmt(totalDeductions)} subtitle="Withheld from pay" />
                 <StatCard title="Employer contributions" value={fmt(totalEmployerCost)} subtitle="EPF + SOCSO + EIS" />
               </>

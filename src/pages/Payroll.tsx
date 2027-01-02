@@ -247,8 +247,8 @@ const Payroll = () => {
                 <p className="text-base font-semibold tracking-[-0.01em]">{isDraft ? "Figures look right?" : "This run is finalized"}</p>
                 <p className="text-[13px] leading-normal glass-dark-muted">
                   {isDraft
-                    ? "Finalizing locks this run. After that its payslips can be emailed to employees."
-                    : "Its payslips are locked and can be emailed to employees."}
+                    ? "Finalizing locks this run. After that its payslips are ready to share with employees."
+                    : "Its payslips are locked and ready to share with employees."}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2.5">

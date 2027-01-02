@@ -53,7 +53,7 @@ export function PayslipDesignSettings({ companyId }: { companyId: string | null 
         Payslip Design
       </h3>
       <p className="text-xs text-muted-foreground mb-4">
-        Used for every payslip you view, download, email or share, including past months. Pay figures never change.
+        Used for every payslip you view, download or share, including past months. Pay figures never change.
       </p>
 
       <div role="radiogroup" aria-label="Payslip template" className="flex flex-wrap items-start gap-4">

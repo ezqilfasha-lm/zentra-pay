@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { fitToPage } from "@/lib/fitToPage";
 import { payslipFileName } from "@/lib/payslipFileName";
 import { functionErrorMessage } from "@/lib/functionError";
+import { payslipEmailEnabled } from "@/lib/features";
 
 // The payslips bucket is private (migration 20260725100004). Objects live under a
 // per-company folder and are shared via short-lived signed URLs, not public URLs.
@@ -54,6 +55,7 @@ const Payslips = () => {
 
   const { activeCompanyId, role } = useAuth();
   const canShare = role === "admin" || role === "super_admin";
+  const canEmail = canShare && payslipEmailEnabled();
 
   useEffect(() => {
     fetchAll(activeCompanyId);
@@ -338,16 +340,16 @@ const Payslips = () => {
                     {copiedLink ? "Copied!" : "Copy Link"}
                   </Button>
                 )}
+                {canEmail && (
+                  <Button variant="outline" onClick={openEmailDialog} disabled={!isFinalized} title={finalizeFirst}>
+                    <Mail className="h-4 w-4" />Email Payslip
+                  </Button>
+                )}
                 {canShare && (
-                  <>
-                    <Button variant="outline" onClick={openEmailDialog} disabled={!isFinalized} title={finalizeFirst}>
-                      <Mail className="h-4 w-4" />Email Payslip
-                    </Button>
-                    <Button variant="outline" onClick={sharePDF} disabled={isUploading}>
-                      <Share2 className="h-4 w-4" />
-                      {isUploading ? "Uploading..." : shareUrl ? "Re-share PDF" : "Share PDF"}
-                    </Button>
-                  </>
+                  <Button variant="outline" onClick={sharePDF} disabled={isUploading}>
+                    <Share2 className="h-4 w-4" />
+                    {isUploading ? "Uploading..." : shareUrl ? "Re-share PDF" : "Share PDF"}
+                  </Button>
                 )}
                 <Button onClick={downloadPDF}>
                   <Download className="h-4 w-4" />Download PDF
@@ -355,7 +357,7 @@ const Payslips = () => {
               </div>
               {shareUrl && (
                 <div className="glass rounded-2xl px-4 py-2.5 text-center text-sm text-muted-foreground">
-                  Secure share link created (valid 7 days). Use "Copy Link" or "Email Payslip" to send it.
+                  Secure share link created (valid 7 days). Use "Copy Link"{canEmail && ' or "Email Payslip"'} to send it.
                 </div>
               )}
               <div className="glass overflow-x-auto rounded-[28px] p-3">
@@ -370,7 +372,7 @@ const Payslips = () => {
         </div>
       )}
 
-      {selectedPayslip && (
+      {canEmail && selectedPayslip && (
         <Dialog open={emailDialogOpen} onOpenChange={(open) => { if (emailStage === "idle") setEmailDialogOpen(open); }}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>

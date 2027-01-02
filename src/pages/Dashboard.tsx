@@ -3,6 +3,7 @@ import { StatCard } from "@/components/StatCard";
 import { usePayrollStore } from "@/stores/payrollStore";
 import { useAuth } from "@/contexts/AuthContext";
 import { payTrendLabel } from "@/domain/payTrend";
+import { payslipEmailEnabled } from "@/lib/features";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2 } from "lucide-react";
@@ -111,19 +112,34 @@ const Dashboard = () => {
   const remittanceEmployer = remittance.reduce((s, r) => s + r.employer, 0);
 
   const isFinalized = latestRun?.status === "FINALIZED";
+  const payslipWording = payslipEmailEnabled()
+    ? {
+        step: "Send payslips",
+        ready: "Ready to send",
+        button: "Send payslips",
+        finalized: "Locked. Payslips can be emailed.",
+        draft: "Not finalized yet. Payslips cannot be sent until it is.",
+      }
+    : {
+        step: "Share payslips",
+        ready: "Ready to share",
+        button: "View payslips",
+        finalized: "Locked. Payslips are ready to share.",
+        draft: "Not finalized yet. The figures can still change.",
+      };
   type StepState = "done" | "current" | "todo";
   const cycleSteps: { label: string; note: string; state: StepState }[] = latestRun
     ? [
         { label: "Run created", note: "Done", state: "done" },
         { label: "Review", note: isFinalized ? "Done" : "You are here", state: isFinalized ? "done" : "current" },
         { label: "Finalize", note: isFinalized ? "Done" : "Next", state: isFinalized ? "done" : "todo" },
-        { label: "Send payslips", note: isFinalized ? "Ready to send" : "After finalizing", state: isFinalized ? "current" : "todo" },
+        { label: payslipWording.step, note: isFinalized ? payslipWording.ready : "After finalizing", state: isFinalized ? "current" : "todo" },
       ]
     : [
         { label: "Run payroll", note: "Start here", state: "current" },
         { label: "Review", note: "Next", state: "todo" },
         { label: "Finalize", note: "Later", state: "todo" },
-        { label: "Send payslips", note: "After finalizing", state: "todo" },
+        { label: payslipWording.step, note: "After finalizing", state: "todo" },
       ];
   const stepBar: Record<StepState, string> = { done: "bg-mint", current: "bg-white", todo: "bg-white/20" };
   const stepNote: Record<StepState, string> = { done: "text-mint", current: "text-white", todo: "text-[#AEB9CC]" };
@@ -131,7 +147,7 @@ const Dashboard = () => {
   const nextAction = !latestRun
     ? { label: "Go to payroll", to: "/payroll" }
     : isFinalized
-      ? { label: "Send payslips", to: `/payslips?run=${latestRun.id}` }
+      ? { label: payslipWording.button, to: `/payslips?run=${latestRun.id}` }
       : { label: "Review and finalize", to: "/payroll" };
 
   if (loading && !initialized) {
@@ -161,7 +177,7 @@ const Dashboard = () => {
                 <div className="flex flex-wrap items-center gap-2.5 pt-1.5">
                   <Badge variant={isFinalized ? "success" : "warning"}>{isFinalized ? "Finalized" : "Draft"}</Badge>
                   <span className="text-[13px] glass-dark-muted">
-                    {isFinalized ? "Locked. Payslips can be emailed." : "Not finalized yet. Payslips cannot be sent until it is."}
+                    {isFinalized ? payslipWording.finalized : payslipWording.draft}
                   </span>
                 </div>
               )}

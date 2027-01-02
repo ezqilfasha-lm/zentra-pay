@@ -247,7 +247,7 @@ const Attendance = () => {
                 </thead>
                 <tbody>
                   {filteredLogs.map((log) => (
-                    <tr key={log.id} className="border-b border-foreground/10 last:border-0 hover:bg-white/40 transition-colors">
+                    <tr key={log.id} className="border-b border-foreground/10 last:border-0 hover:bg-surface/40 transition-colors">
                       <td className="py-3 px-4 font-medium text-foreground">{log.employee_name}</td>
                       <td className="py-3 px-4 text-muted-foreground">{format(new Date(log.clock_in), "hh:mm a")}</td>
                       <td className="py-3 px-4 text-muted-foreground">

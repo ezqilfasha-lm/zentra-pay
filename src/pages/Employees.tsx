@@ -80,11 +80,11 @@ const Employees = () => {
   );
 
   const [form, setForm] = useState({
-    name: "", email: "", icNumber: "", position: "", taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: "", allowances: "", dateJoined: "", status: "ACTIVE" as EmployeeStatus, isForeignWorker: false, skbbkOptedOut: false,
+    name: "", email: "", icNumber: "", position: "", taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: "", allowances: "", dateJoined: "", status: "ACTIVE" as EmployeeStatus, isForeignWorker: false, skbbkOptedOut: false, employeeNo: "", department: "", bankName: "", bankAccount: "",
   });
 
   const resetForm = () => {
-    setForm({ name: "", email: "", icNumber: "", position: "", taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: "", allowances: "", dateJoined: "", status: "ACTIVE", isForeignWorker: false, skbbkOptedOut: false });
+    setForm({ name: "", email: "", icNumber: "", position: "", taxNumber: "", epfNumber: "", socsoNumber: "", eisNumber: "", basicSalary: "", allowances: "", dateJoined: "", status: "ACTIVE", isForeignWorker: false, skbbkOptedOut: false, employeeNo: "", department: "", bankName: "", bankAccount: "" });
     setEditingEmployee(null);
     setCustomItems([]);
   };
@@ -99,6 +99,7 @@ const Employees = () => {
       eisNumber: emp.eisNumber, basicSalary: emp.basicSalary.toString(),
       allowances: emp.allowances.toString(), dateJoined: emp.dateJoined, status: emp.status,
       isForeignWorker: emp.isForeignWorker || false, skbbkOptedOut: emp.skbbkOptedOut || false,
+      employeeNo: emp.employeeNo || "", department: emp.department || "", bankName: emp.bankName || "", bankAccount: emp.bankAccount || "",
     });
     setCustomItems(emp.customPayItems ? [...emp.customPayItems] : []);
     setDialogOpen(true);
@@ -117,6 +118,7 @@ const Employees = () => {
       eisNumber: form.eisNumber.trim(), basicSalary: parseFloat(form.basicSalary),
       allowances: parseFloat(form.allowances) || 0, dateJoined: form.dateJoined, status: form.status,
       isForeignWorker: form.isForeignWorker, skbbkOptedOut: !form.isForeignWorker && form.skbbkOptedOut,
+      employeeNo: form.employeeNo.trim(), department: form.department.trim(), bankName: form.bankName.trim(), bankAccount: form.bankAccount.trim(),
       customPayItems: validItems,
     };
 
@@ -201,12 +203,16 @@ const Employees = () => {
                 <div className="space-y-2"><Label>IC Number *</Label><Input value={form.icNumber} onChange={(e) => setForm({ ...form, icNumber: e.target.value })} placeholder="XXXXXX-XX-XXXX" /></div>
                 <div className="space-y-2"><Label>Email (Optional)</Label><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="employee@email.com" /></div>
                 <div className="space-y-2"><Label>Position</Label><Input value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} /></div>
+                <div className="space-y-2"><Label htmlFor="employee-no">Employee No.</Label><Input id="employee-no" value={form.employeeNo} onChange={(e) => setForm({ ...form, employeeNo: e.target.value })} /></div>
+                <div className="space-y-2"><Label htmlFor="department">Department</Label><Input id="department" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} /></div>
                 <div className="space-y-2"><Label>Tax Number</Label><Input value={form.taxNumber} onChange={(e) => setForm({ ...form, taxNumber: e.target.value })} /></div>
                 <div className="space-y-2"><Label>EPF Number</Label><Input value={form.epfNumber} onChange={(e) => setForm({ ...form, epfNumber: e.target.value })} /></div>
                 <div className="space-y-2"><Label>SOCSO Number</Label><Input value={form.socsoNumber} onChange={(e) => setForm({ ...form, socsoNumber: e.target.value })} /></div>
                 <div className="space-y-2"><Label>EIS Number</Label><Input value={form.eisNumber} onChange={(e) => setForm({ ...form, eisNumber: e.target.value })} /></div>
                 <div className="space-y-2"><Label>Basic Salary (RM) *</Label><Input type="number" value={form.basicSalary} onChange={(e) => setForm({ ...form, basicSalary: e.target.value })} /></div>
                 <div className="space-y-2"><Label>Allowances (RM)</Label><Input type="number" value={form.allowances} onChange={(e) => setForm({ ...form, allowances: e.target.value })} /></div>
+                <div className="space-y-2"><Label htmlFor="bank-name">Bank</Label><Input id="bank-name" value={form.bankName} onChange={(e) => setForm({ ...form, bankName: e.target.value })} placeholder="Maybank" /></div>
+                <div className="space-y-2"><Label htmlFor="bank-account">Bank Account No.</Label><Input id="bank-account" value={form.bankAccount} onChange={(e) => setForm({ ...form, bankAccount: e.target.value })} inputMode="numeric" autoComplete="off" /></div>
                 <div className="space-y-2"><Label>Date Joined</Label><Input type="date" value={form.dateJoined} onChange={(e) => setForm({ ...form, dateJoined: e.target.value })} /></div>
                 <div className="space-y-2">
                   <Label>Status</Label>
@@ -362,7 +368,7 @@ const Employees = () => {
                 {filtered.map((emp) => {
                   const itemCount = (emp.customPayItems || []).filter((i) => i.active).length;
                   return (
-                    <tr key={emp.id} className="border-b border-foreground/10 last:border-0 hover:bg-white/40 transition-colors">
+                    <tr key={emp.id} className="border-b border-foreground/10 last:border-0 hover:bg-surface/40 transition-colors">
                       <td className="py-3 px-4 font-medium text-foreground">{emp.name}</td>
                       <td className="py-3 px-4 tabular-nums text-xs text-muted-foreground">{emp.icNumber}</td>
                       <td className="py-3 px-4 text-muted-foreground">{emp.position}</td>

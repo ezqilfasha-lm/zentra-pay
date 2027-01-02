@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { createDbEmployeeRow, createDbPayrollRunRow, createDbPayslipRow } from "@/test-utils/testFactories";
 import { defaultStatutoryConfig } from "@/domain/seedData";
+import { defaultPayslipDesign } from "@/domain/payslipDesign";
 import type { Employee } from "@/domain/types";
 
 type Op = "select" | "insert" | "update" | "delete";
@@ -76,6 +77,32 @@ describe("fetchAll", () => {
     const { employees, payslips } = usePayrollStore.getState();
     expect(employees.map((e) => e.id)).toEqual(["emp-current"]);
     expect(payslips[0].employee).toMatchObject({ name: "Gone Person", deleted: true });
+  });
+
+  it("shows finalized payslips with the details saved at the time and drafts with the current ones", async () => {
+    const employee = createDbEmployeeRow({ id: "emp-1", position: "Matron", bank_name: "New Bank", bank_account: "2222", email: "now@example.com" });
+    db.respond = ({ table }) => {
+      if (table === "employees") return { data: [employee] };
+      if (table === "payslips") {
+        return {
+          data: [
+            createDbPayslipRow({ employee_id: "emp-1", employee_details: { ...employee, position: "Nurse", bank_name: "Old Bank", bank_account: "1111" } }),
+            createDbPayslipRow({ employee_id: "emp-1", employee_details: null }),
+          ],
+        };
+      }
+      return { data: [] };
+    };
+
+    await usePayrollStore.getState().fetchAll("comp-test");
+
+    const [finalized, draft] = usePayrollStore.getState().payslips;
+    expect(finalized.employee).toMatchObject({ position: "Nurse", bankName: "Old Bank", bankAccount: "1111", email: "now@example.com" });
+    expect(draft.employee).toMatchObject({ position: "Matron", bankName: "New Bank", bankAccount: "2222" });
+
+    db.respond = () => ({ data: { ...employee, deleted: true, status: "TERMINATED" } });
+    await usePayrollStore.getState().deleteEmployee("emp-1");
+    expect(usePayrollStore.getState().payslips[0].employee).toMatchObject({ position: "Nurse", bankAccount: "1111", deleted: true });
   });
 });
 
@@ -194,6 +221,17 @@ describe("Lindung 24 Jam", () => {
     expect(await skbbkOnSavedPayslip(6, { ...activeEmployee(), skbbkOptedOut: true })).toBe(0);
   });
 
+  it("saves the employee's payslip details", async () => {
+    db.respond = ({ payload }) => ({ data: createDbEmployeeRow(payload) });
+    const { id, companyId, createdAt, ...newEmployee } = activeEmployee();
+    const details = { employeeNo: "0002", department: "Clinic", bankName: "Maybank", bankAccount: "112233445566" };
+
+    await usePayrollStore.getState().addEmployee({ ...newEmployee, ...details }, "comp-test");
+
+    expect(callsTo("employees", "insert")[0].payload).toMatchObject({ employee_no: "0002", department: "Clinic", bank_name: "Maybank", bank_account: "112233445566" });
+    expect(usePayrollStore.getState().employees[0]).toMatchObject(details);
+  });
+
   it("saves the employee's foreign-worker and opt-out status", async () => {
     db.respond = ({ payload }) => ({ data: createDbEmployeeRow(payload) });
     const { id, companyId, createdAt, ...newEmployee } = activeEmployee();
@@ -217,9 +255,35 @@ describe("finalizePayrollRun", () => {
     expect(finalized).toBe(false);
     expect(usePayrollStore.getState().payrollRuns[0].status).toBe("DRAFT");
   });
+
+  it("shows the saved employee details straight after finalizing", async () => {
+    const employee = createDbEmployeeRow({ id: "emp-1", bank_account: "1111" });
+    const slip = createDbPayslipRow({ id: "ps-1", employee_id: "emp-1", payroll_run_id: "run-1" });
+    db.respond = ({ table }) => ({
+      data: { employees: [employee], payslips: [slip], payroll_runs: [createDbPayrollRunRow({ id: "run-1", status: "DRAFT" })] }[table],
+    });
+    await usePayrollStore.getState().fetchAll("comp-test");
+    db.respond = ({ table }) =>
+      table === "payslips" ? { data: [{ ...slip, employee_details: { ...employee, bank_account: "2222" } }] } : { data: { id: "run-1" } };
+
+    expect(await usePayrollStore.getState().finalizePayrollRun("run-1")).toBe(true);
+
+    const { payrollRuns, payslips } = usePayrollStore.getState();
+    expect(payrollRuns[0].status).toBe("FINALIZED");
+    expect(payslips[0].employee?.bankAccount).toBe("2222");
+  });
 });
 
 describe("company settings", () => {
+  it("saves the payslip design without dropping other settings", async () => {
+    const design = { ...defaultPayslipDesign, template: "simple" as const };
+    db.respond = ({ op }) => ({ data: op === "select" ? { settings: { overtime: { overtimeHoursThreshold: 9 } } } : { id: "comp-test" } });
+
+    expect(await usePayrollStore.getState().updatePayslipDesign(design, "comp-test")).toBe(true);
+    expect(callsTo("companies", "update")[0].payload.settings).toEqual({ overtime: { overtimeHoursThreshold: 9 }, payslip: design });
+    expect(usePayrollStore.getState().payslipDesign).toEqual(design);
+  });
+
   it("saves overtime settings without dropping the stored statutory rates", async () => {
     db.respond = ({ op }) => ({ data: op === "select" ? { settings: { statutory: { epfEmployeeRate: 0.09 } } } : { id: "comp-test" } });
 

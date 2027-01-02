@@ -195,7 +195,7 @@ export function RolesPermissions() {
           {roles.map((r) => (
             <div
               key={r.id}
-              className="flex items-center justify-between border rounded-lg px-4 py-3 hover:bg-white/40 transition-colors"
+              className="flex items-center justify-between border rounded-lg px-4 py-3 hover:bg-surface/40 transition-colors"
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">

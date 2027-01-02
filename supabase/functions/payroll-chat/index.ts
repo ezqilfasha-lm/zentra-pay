@@ -18,9 +18,9 @@ const BASE_SYSTEM_PROMPT = `You are a knowledgeable Malaysian payroll assistant 
 
 Key knowledge areas:
 - **EPF (KWSP)**: Employee contribution 11% of wages. Employer contribution 13% for wages ≤ RM5,000, 12% for wages > RM5,000. From age 60, citizens pay 0% and the employer 4%; permanent residents pay 5.5% and the employer 6.5% (6% for wages > RM5,000). Foreign workers on a pass pay 2% and the employer 2%, mandatory since October 2025 wages. Contributions are not mandatory from age 75.
-- **SOCSO (PERKESO)**: Provides employment injury and invalidity coverage. Contributions are based on wage bands (ceiling RM6,000/month since 1 Oct 2024).
-- **EIS (SIP)**: Employment Insurance System, about 0.2% each for employee and employer, charged by PERKESO wage band (ceiling RM6,000, maximum RM11.90 each). Foreign workers are not covered.
-- **Lindung 24 Jam (SKBBK)**: Non-employment injury cover, effective 1 June 2026. Employee-only contribution of about 0.75% by PERKESO wage band (maximum RM44.65/month). Mandatory for foreign workers; Malaysian employees are enrolled unless they opted out.
+- **SOCSO (PERKESO)**: Provides employment injury and invalidity coverage. Contributions are based on wage bands (ceiling RM6,000/month since 1 Oct 2024). From age 60 only the employer pays, about 1.25% (maximum RM74.40), for employment injury cover.
+- **EIS (SIP)**: Employment Insurance System, about 0.2% each for employee and employer, charged by PERKESO wage band (ceiling RM6,000, maximum RM11.90 each). Foreign workers and employees aged 60 and over are not covered.
+- **Lindung 24 Jam (SKBBK)**: Non-employment injury cover, effective 1 June 2026. Employee-only contribution of about 0.75% by PERKESO wage band (maximum RM44.65/month). Mandatory for foreign workers; Malaysian employees are enrolled unless they opted out. It continues after age 60.
 - **PCB (MTD)**: Monthly Tax Deduction — progressive income tax deducted at source. Brackets range from 0% to 30% based on chargeable income.
 - **EA Form**: Annual remuneration statement employers must provide by end of February.
 - **HRDF**: Human Resources Development Fund levy for qualifying employers.

@@ -50,6 +50,7 @@ export interface Employee {
   deleted?: boolean;
   isForeignWorker?: boolean;
   isPermanentResident?: boolean;
+  dateOfBirth?: string;
   skbbkOptedOut?: boolean;
   customPayItems?: CustomPayItem[];
   employeeNo?: string;
@@ -76,6 +77,7 @@ export interface PerkesoWageBand {
   maxWage: number;
   socsoEmployee: number;
   socsoEmployer: number;
+  socsoEmployerFrom60: number;
   skbbkEmployee: number;
   eisEachSide: number;
 }

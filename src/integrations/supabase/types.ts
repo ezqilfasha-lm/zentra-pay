@@ -220,6 +220,7 @@ export type Database = {
           custom_pay_items: Json | null
           custom_role_id: string | null
           date_joined: string | null
+          date_of_birth: string | null
           deleted: boolean
           department: string
           eis_number: string
@@ -249,6 +250,7 @@ export type Database = {
           custom_pay_items?: Json | null
           custom_role_id?: string | null
           date_joined?: string | null
+          date_of_birth?: string | null
           deleted?: boolean
           department?: string
           eis_number?: string
@@ -278,6 +280,7 @@ export type Database = {
           custom_pay_items?: Json | null
           custom_role_id?: string | null
           date_joined?: string | null
+          date_of_birth?: string | null
           deleted?: boolean
           department?: string
           eis_number?: string

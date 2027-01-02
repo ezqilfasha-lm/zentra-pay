@@ -26,9 +26,12 @@ vi.mock("@/integrations/supabase/client", () => {
   return { supabase: { from: () => query } };
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
-it("names the downloaded PDF after the employee and month", async () => {
+const renderFinalizedPayslip = () => {
   const run = createPayrollRun({ month: 3, year: 2026, status: "FINALIZED" });
   const employee = createEmployee({ name: "Raj Kumar a/l Subramaniam" });
   Object.assign(mocks.store, {
@@ -40,6 +43,10 @@ it("names the downloaded PDF after the employee and month", async () => {
     initialized: true,
     loading: false,
   });
+  render(<MemoryRouter><Payslips /></MemoryRouter>);
+};
+
+it("names the downloaded PDF after the employee and month", async () => {
   URL.createObjectURL = vi.fn(() => "blob:pdf");
   URL.revokeObjectURL = vi.fn();
   const downloads: string[] = [];
@@ -47,9 +54,24 @@ it("names the downloaded PDF after the employee and month", async () => {
     downloads.push(this.download);
   });
 
-  render(<MemoryRouter><Payslips /></MemoryRouter>);
+  renderFinalizedPayslip();
   fireEvent.click(await screen.findByRole("button", { name: "Download PDF" }));
 
   await waitFor(() => expect(mocks.success).toHaveBeenCalledWith("PDF downloaded"));
   expect(downloads).toEqual(["payslip-Raj-Kumar-a-l-Subramaniam-2026-03.pdf"]);
+});
+
+it("hides the email option but keeps sharing while payslip email is off", async () => {
+  vi.stubEnv("VITE_PAYSLIP_EMAIL_ENABLED", "false");
+  renderFinalizedPayslip();
+
+  expect(await screen.findByRole("button", { name: "Share PDF" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Email Payslip" })).not.toBeInTheDocument();
+});
+
+it("offers the email option once payslip email is switched on", async () => {
+  vi.stubEnv("VITE_PAYSLIP_EMAIL_ENABLED", "true");
+  renderFinalizedPayslip();
+
+  expect(await screen.findByRole("button", { name: "Email Payslip" })).toBeEnabled();
 });

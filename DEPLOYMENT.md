@@ -164,6 +164,8 @@ these before go-live:
    to an address on it (A6). If you leave the secret unset it falls back to
    Resend's sandbox `onboarding@resend.dev`, which only delivers to the Resend
    account owner — so real employees won't receive payslips until the secret is set.
+   The **Email Payslip** button is hidden until then. To show it, set
+   `VITE_PAYSLIP_EMAIL_ENABLED=true` in Vercel and redeploy.
 
 2. **`payroll-chat` auth.** ✅ Code fixed: the function now returns `401` unless
    the caller presents a valid user JWT (a real `sub`), so it's no longer an open
